@@ -1,11 +1,16 @@
 "use client";
 
+import { motion } from "framer-motion";
 import type { Role } from "@/types/database";
+import type { College } from "./welcome";
 import { RoleSwitcher } from "./role-switcher";
+import { CollegeMark } from "./college-mark";
 
 interface HeaderProps {
   currentRole: Role;
   onRoleChange: (role: Role) => void;
+  college?: College;
+  onChangeCollege?: () => void;
 }
 
 const TICKER = [
@@ -15,7 +20,12 @@ const TICKER = [
   "VIT VELLORE",
 ];
 
-export function Header({ currentRole, onRoleChange }: HeaderProps) {
+export function Header({
+  currentRole,
+  onRoleChange,
+  college,
+  onChangeCollege,
+}: HeaderProps) {
   return (
     <header className="sticky top-0 z-50">
       {/* Kinetic ticker strip */}
@@ -41,13 +51,28 @@ export function Header({ currentRole, onRoleChange }: HeaderProps) {
       {/* Main bar */}
       <div className="border-b border-border bg-background/70 backdrop-blur-xl">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <div className="flex items-baseline gap-2.5">
-            <h1 className="gradient-text text-lg font-black tracking-tight">
+          <div className="flex flex-wrap items-baseline gap-2.5">
+            <motion.h1
+              layoutId="brand-mark"
+              transition={{ type: "spring", damping: 26, stiffness: 260 }}
+              className="gradient-text text-lg font-black tracking-tight"
+            >
               MEGA FRESHERS&apos; GUIDE
-            </h1>
-            <span className="hidden font-mono text-[10px] uppercase tracking-widest text-muted sm:inline">
-              {"// v0.3"}
-            </span>
+            </motion.h1>
+
+            {college && (
+              <button
+                onClick={onChangeCollege}
+                title="Change campus"
+                className="group flex cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface/70 px-2 py-0.5 font-mono text-[10px] text-secondary transition-colors hover:border-border-bright hover:text-foreground"
+              >
+                <CollegeMark college={college} variant="badge" />
+                {college.name}
+                <span className="text-muted transition-colors group-hover:text-purple-light">
+                  ⇄
+                </span>
+              </button>
+            )}
           </div>
 
           <RoleSwitcher currentRole={currentRole} onRoleChange={onRoleChange} />

@@ -1,6 +1,6 @@
 "use client";
 
-import type { Tip } from "@/types/database";
+import type { TipWithAuthor as Tip } from "@/types/database";
 import { TipCard } from "./tip-card";
 
 interface TipFeedProps {

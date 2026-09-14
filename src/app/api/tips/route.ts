@@ -3,7 +3,12 @@ import { getSupabase } from "@/lib/supabase";
 import { moderateTip } from "@/lib/moderation";
 import { CATEGORIES, type Category, type TipStatus } from "@/types/database";
 
-const STATUSES: readonly TipStatus[] = ["pending", "approved", "rejected"];
+const STATUSES: readonly TipStatus[] = [
+  "pending",
+  "approved",
+  "rejected",
+  "removed",
+];
 
 function isCategory(value: string): value is Category {
   return (CATEGORIES as readonly string[]).includes(value);
@@ -27,9 +32,11 @@ export async function GET(request: NextRequest) {
   const category = request.nextUrl.searchParams.get("category");
   const status = request.nextUrl.searchParams.get("status");
 
+  // Embed the author profile so the feed can show attribution and
+  // reputation without an extra request per tip.
   let query = supabase
     .from("tips")
-    .select("*")
+    .select("*, author:profiles(id, name, approved_count, karma)")
     .order("created_at", { ascending: false });
 
   if (category) {
@@ -75,8 +82,17 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { title, content, category, location, submitted_by, media_url, media_type } =
-    body;
+  const {
+    title,
+    content,
+    category,
+    location,
+    submitted_by,
+    media_url,
+    media_type,
+    author_key,
+    author_name,
+  } = body;
 
   if (!isCategory(category)) {
     return NextResponse.json({ error: `Invalid category: ${category}` }, { status: 400 });
@@ -89,6 +105,37 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // Resolve the browser's author key to a profile, creating one on first
+  // post. Same trust model as votes: not tamper-proof, just enough to give
+  // a person continuity and let reputation accrue.
+  let authorId: string | null = submitted_by ?? null;
+
+  if (!authorId && typeof author_key === "string" && author_key.length >= 8) {
+    const name =
+      typeof author_name === "string" && author_name.trim()
+        ? author_name.trim().slice(0, 40)
+        : "Anonymous senior";
+
+    const { data: existing } = await supabase
+      .from("profiles")
+      .select("id")
+      .eq("author_key", author_key)
+      .maybeSingle();
+
+    if (existing) {
+      authorId = existing.id;
+      // Let someone correct their display name on a later post.
+      await supabase.from("profiles").update({ name }).eq("id", existing.id);
+    } else {
+      const { data: created } = await supabase
+        .from("profiles")
+        .insert({ name, role: "senior", author_key })
+        .select("id")
+        .single();
+      authorId = created?.id ?? null;
+    }
+  }
+
   const { data: tip, error } = await supabase
     .from("tips")
     .insert({
@@ -96,7 +143,7 @@ export async function POST(request: NextRequest) {
       content,
       category,
       location: location ?? null,
-      submitted_by: submitted_by ?? null,
+      submitted_by: authorId,
       media_url: media_url ?? null,
       media_type: media_url ? (media_type ?? "image") : null,
     })

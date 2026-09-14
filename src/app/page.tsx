@@ -1,7 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { CATEGORIES, type Category, type Role, type Tip } from "@/types/database";
+import {
+  CATEGORIES,
+  type Category,
+  type Role,
+  type TipWithAuthor as Tip,
+} from "@/types/database";
 import { Header } from "@/components/header";
 import { CategoryFilter } from "@/components/category-filter";
 import { SearchBar } from "@/components/search-bar";
@@ -12,6 +17,8 @@ import { ModerationQueue } from "@/components/moderation-queue";
 import { Particles } from "@/components/particles";
 import { TipModal } from "@/components/tip-modal";
 import { ToastProvider } from "@/components/toast";
+import { Welcome, COLLEGES, type College } from "@/components/welcome";
+import { AnimatePresence, motion } from "framer-motion";
 import { CampusMap } from "@/components/campus-map";
 
 type FeedResult = {
@@ -32,8 +39,50 @@ function Portal() {
   const [approvedOnly, setApprovedOnly] = useState(false);
   const [moderatorTab, setModeratorTab] = useState<"queue" | "feed">("queue");
   const [reloadCount, setReloadCount] = useState(0);
+  // Votes only mean something if they can reorder the feed.
+  const [sort, setSort] = useState<"top" | "new">("top");
+  // The pitch is for newcomers. Returning visitors have read it and just want
+  // the tips, so it starts collapsed for them and can be reopened.
+  const [heroOpen, setHeroOpen] = useState(true);
   const [result, setResult] = useState<FeedResult | null>(null);
   const [openTip, setOpenTip] = useState<Tip | null>(null);
+  // undefined = still reading localStorage, null = show the welcome screen.
+  const [college, setCollege] = useState<College | null | undefined>(undefined);
+
+  // Remember the campus so returning visitors skip the picker. Deferred a
+  // frame so this reads as an external-store update rather than a synchronous
+  // setState in the effect body.
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      try {
+        const saved = localStorage.getItem("mfg:college");
+        setCollege(COLLEGES.find((c) => c.id === saved) ?? null);
+        // Anyone who's already picked a campus has seen the pitch.
+        setHeroOpen(!saved);
+      } catch {
+        setCollege(null);
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  function chooseCollege(next: College) {
+    setCollege(next);
+    try {
+      localStorage.setItem("mfg:college", next.id);
+    } catch {
+      /* private mode - they'll just see the picker again next visit */
+    }
+  }
+
+  function clearCollege() {
+    setCollege(null);
+    try {
+      localStorage.removeItem("mfg:college");
+    } catch {
+      /* nothing to clear */
+    }
+  }
 
   // Everything is fetched once and filtered on the client, so switching
   // category or typing a search query is instant (and animated) instead of round-tripping the API.
@@ -86,8 +135,11 @@ function Portal() {
 
   const visibleTips = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return allTips.filter((t) => {
+    const filtered = allTips.filter((t) => {
       const matchesCategory = !activeCategory || t.category === activeCategory;
+      // Taken-down tips were live and are now known to be wrong, so they never
+      // belong in the browsing feed — only moderators see them, in the queue.
+      const notRemoved = t.status !== "removed";
       const matchesStatus = !approvedOnly || t.status === "approved";
       const matchesSearch =
         !q ||
@@ -96,17 +148,60 @@ function Portal() {
         (t.location && t.location.toLowerCase().includes(q)) ||
         t.category.toLowerCase().includes(q);
 
-      return matchesCategory && matchesStatus && matchesSearch;
+      return notRemoved && matchesCategory && matchesStatus && matchesSearch;
     });
-  }, [allTips, activeCategory, approvedOnly, searchQuery]);
+
+    return [...filtered].sort((a, b) =>
+      sort === "top"
+        ? (b.vote_score ?? 0) - (a.vote_score ?? 0) ||
+          // Same score: newest first, so fresh tips aren't buried behind
+          // equally-unvoted older ones.
+          Date.parse(b.created_at) - Date.parse(a.created_at)
+        : Date.parse(b.created_at) - Date.parse(a.created_at),
+    );
+  }, [allTips, activeCategory, approvedOnly, searchQuery, sort]);
 
   const canSubmit = role === "senior" || role === "moderator";
   const isModerator = role === "moderator";
   const showQueue = isModerator && moderatorTab === "queue";
 
+  // Nothing rendered until we know the saved campus, so returning visitors
+  // never see the welcome screen flash past.
+  if (college === undefined) {
+    return (
+      <>
+        <Particles />
+        <div className="flex min-h-screen items-center justify-center">
+          <p className="font-mono text-xs text-muted">Loading…</p>
+        </div>
+      </>
+    );
+  }
+
+  if (college === null) {
+    return (
+      <>
+        <Particles />
+        <div aria-hidden className="dot-grid pointer-events-none fixed inset-0 -z-10" />
+        <AnimatePresence mode="wait">
+          <Welcome onSelect={chooseCollege} />
+        </AnimatePresence>
+      </>
+    );
+  }
+
   return (
-    <>
-      <Header currentRole={role} onRoleChange={setRole} />
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ type: "spring", damping: 26, stiffness: 260 }}
+    >
+      <Header
+        currentRole={role}
+        onRoleChange={setRole}
+        college={college}
+        onChangeCollege={clearCollege}
+      />
 
       {/* Fixed ambient layers */}
       <Particles />
@@ -116,17 +211,43 @@ function Portal() {
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:py-8">
         {/* ── Compact Hero & View Mode Switcher ── */}
         <section className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div>
-            <p className="mb-1.5 font-mono text-[10px] uppercase tracking-[0.25em] text-muted">
+          <div className="min-w-0">
+            <button
+              onClick={() => setHeroOpen((v) => !v)}
+              aria-expanded={heroOpen}
+              className="group flex cursor-pointer items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.25em] text-muted transition-colors hover:text-secondary"
+            >
               <span className="text-purple">◆</span> Crowdsourced · unofficial · honest
-            </p>
-            <h2 className="max-w-2xl text-2xl font-black leading-tight tracking-tight sm:text-3xl lg:text-4xl">
-              The campus intel{" "}
-              <span className="gradient-text">orientation never gave you</span>.
-            </h2>
-            <p className="mt-2 max-w-xl text-xs leading-relaxed text-secondary sm:text-sm">
-              Real tips from seniors — late-night food spots, hostel block realities, shortcut routes, and club reviews.
-            </p>
+              <span
+                className={`text-muted/70 transition-transform duration-300 ${
+                  heroOpen ? "rotate-180" : ""
+                }`}
+                aria-hidden
+              >
+                ▾
+              </span>
+            </button>
+
+            <AnimatePresence initial={false}>
+              {heroOpen && (
+                <motion.div
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: "auto", opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+                  className="overflow-hidden"
+                >
+                  <h2 className="mt-1.5 max-w-2xl text-2xl font-black leading-tight tracking-tight sm:text-3xl lg:text-4xl">
+                    The campus intel{" "}
+                    <span className="gradient-text">orientation never gave you</span>.
+                  </h2>
+                  <p className="mt-2 max-w-xl text-xs leading-relaxed text-secondary sm:text-sm">
+                    Real tips from seniors — late-night food spots, hostel block
+                    realities, shortcut routes, and club reviews.
+                  </p>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
 
           {/* View Mode Toggle (Feed vs Interactive Map) */}
@@ -219,16 +340,47 @@ function Portal() {
                         total={allTips.length}
                       />
 
-                      <button
-                        onClick={() => setApprovedOnly((v) => !v)}
-                        className={`chamfer cursor-pointer border px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider transition-all active:scale-95 ${
-                          approvedOnly
-                            ? "border-green/50 bg-green/15 text-green"
-                            : "border-border bg-surface/60 text-muted hover:border-border-bright hover:text-foreground"
-                        }`}
-                      >
-                        {approvedOnly ? "✓ Verified only" : "Verified only"}
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        {/* Sort — votes are meaningless if they can't reorder */}
+                        <div
+                          role="group"
+                          aria-label="Sort tips"
+                          className="flex items-center gap-0.5 rounded-md border border-border bg-surface/60 p-0.5"
+                        >
+                          {(["top", "new"] as const).map((mode) => (
+                            <button
+                              key={mode}
+                              onClick={() => setSort(mode)}
+                              aria-pressed={sort === mode}
+                              title={
+                                mode === "top"
+                                  ? "Highest voted first"
+                                  : "Most recent first"
+                              }
+                              className={`chamfer cursor-pointer px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider transition-all active:scale-95 ${
+                                sort === mode
+                                  ? "bg-purple/20 font-bold text-purple-light"
+                                  : "text-muted hover:text-foreground"
+                              }`}
+                            >
+                              {mode === "top" ? "▲ Top" : "◉ New"}
+                            </button>
+                          ))}
+                        </div>
+
+                        <button
+                          onClick={() => setApprovedOnly((v) => !v)}
+                          aria-pressed={approvedOnly}
+                          title="Show only tips a moderator has approved"
+                          className={`chamfer cursor-pointer border px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider transition-all active:scale-95 ${
+                            approvedOnly
+                              ? "border-green/50 bg-green/15 text-green"
+                              : "border-border bg-surface/60 text-muted hover:border-border-bright hover:text-foreground"
+                          }`}
+                        >
+                          {approvedOnly ? "✓ Verified only" : "Verified only"}
+                        </button>
+                      </div>
                     </div>
                   </div>
 
@@ -318,7 +470,7 @@ function Portal() {
           </span>
         </div>
       </footer>
-    </>
+    </motion.div>
   );
 }
 

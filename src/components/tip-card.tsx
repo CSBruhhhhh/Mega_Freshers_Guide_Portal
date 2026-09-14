@@ -1,10 +1,11 @@
 "use client";
 
 import { motion } from "framer-motion";
-import type { Tip } from "@/types/database";
+import type { TipWithAuthor as Tip } from "@/types/database";
 import { CATEGORY_COLOR, CATEGORY_EMOJI, relativeTime } from "@/lib/utils";
 import { useReveal, useTilt } from "@/lib/hooks";
 import { VoteButtons } from "./vote-buttons";
+import { AuthorBadge } from "./author-badge";
 
 interface TipCardProps {
   tip: Tip;
@@ -78,6 +79,7 @@ export function TipCard({ tip, index = 0, onOpen }: TipCardProps) {
                     {/* One quiet metadata line instead of six competing badges. */}
                     <p className="mt-1 flex flex-wrap items-center gap-x-1.5 font-mono text-[10px] text-muted">
                       <span style={{ color: accent }}>{tip.category}</span>
+                      <span>· <AuthorBadge author={tip.author} /></span>
                       {tip.location && <span>· 📍 {tip.location}</span>}
                       <span>· {relativeTime(tip.created_at)}</span>
                       {tip.media_url && (

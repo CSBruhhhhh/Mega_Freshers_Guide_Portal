@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import type { Tip } from "@/types/database";
+import type { TipWithAuthor as Tip } from "@/types/database";
 import {
   CATEGORY_COLOR,
   CATEGORY_EMOJI,
@@ -13,6 +13,7 @@ import {
 import { useScrollLock } from "@/lib/hooks";
 import { useToast } from "./toast";
 import { VoteButtons } from "./vote-buttons";
+import { AuthorBadge } from "./author-badge";
 
 interface TipModalProps {
   tip: Tip | null;
@@ -182,11 +183,31 @@ export function TipModal({ tip, onClose }: TipModalProps) {
                 </div>
               )}
 
+              {/* If a moderator rejected or pulled this, say why. A tip
+                  disappearing with no explanation is the behaviour this app
+                  exists to replace. */}
+              {tip.moderator_note && (
+                <div className="mt-5 rounded-xl border border-border bg-surface-2/60 p-3.5">
+                  <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-muted">
+                    {tip.status === "removed"
+                      ? "↩ Taken down by a moderator"
+                      : "✕ Rejected by a moderator"}
+                  </p>
+                  <p className="mt-1.5 text-[13px] leading-relaxed text-secondary">
+                    {tip.moderator_note}
+                  </p>
+                </div>
+              )}
+
               <p className="mt-5 whitespace-pre-line text-[15px] leading-relaxed text-secondary">
                 {tip.content}
               </p>
 
-              <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-border pt-4">
+              <div className="mt-5">
+                <AuthorBadge author={tip.author} variant="full" />
+              </div>
+
+              <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-border pt-4">
                 <VoteButtons tipId={tip.id} initialScore={tip.vote_score ?? 0} />
 
                 <button

@@ -27,6 +27,13 @@ export function ModerationQueue({ onQueueUpdated }: ModerationQueueProps) {
   const [flaggedOnly, setFlaggedOnly] = useState(false);
   const [reloadCount, setReloadCount] = useState(0);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
+  // Which tip has its reason box open, and what's typed in it. Rejecting or
+  // taking down without a reason is exactly the opacity this app exists to fix.
+  const [reasonFor, setReasonFor] = useState<{
+    tipId: string;
+    status: "rejected" | "removed";
+  } | null>(null);
+  const [reasonText, setReasonText] = useState("");
   const [result, setResult] = useState<QueueResult | null>(null);
 
   // Identifies the fetch the UI currently wants. `loading` is derived from it,
@@ -76,13 +83,17 @@ export function ModerationQueue({ onQueueUpdated }: ModerationQueueProps) {
   const items = loading ? [] : result.items;
   const error = loading ? null : result.error;
 
-  async function handleStatusChange(tipId: string, newStatus: TipStatus) {
+  async function handleStatusChange(
+    tipId: string,
+    newStatus: TipStatus,
+    note?: string,
+  ) {
     setActionLoadingId(tipId);
     try {
       const res = await fetch(`/api/tips/${tipId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: newStatus }),
+        body: JSON.stringify({ status: newStatus, note }),
       });
 
       if (!res.ok) {
@@ -92,6 +103,8 @@ export function ModerationQueue({ onQueueUpdated }: ModerationQueueProps) {
       }
 
       // Bumping the token re-runs the effect above, refreshing the queue.
+      setReasonFor(null);
+      setReasonText("");
       setReloadCount((n) => n + 1);
       onQueueUpdated?.();
     } catch (err) {
@@ -218,7 +231,7 @@ export function ModerationQueue({ onQueueUpdated }: ModerationQueueProps) {
                     </div>
                   </div>
 
-                  {/* Actions for Pending or Re-review */}
+                  {/* Approve / reject / take down */}
                   <div className="flex items-center gap-2">
                     {tip.status !== "approved" && (
                       <button
@@ -229,17 +242,124 @@ export function ModerationQueue({ onQueueUpdated }: ModerationQueueProps) {
                         {isProcessing ? "..." : "✓ Approve"}
                       </button>
                     )}
-                    {tip.status !== "rejected" && (
+
+                    {/* Never-published tips get "reject"; live ones get
+                        "take down", which is a different thing and recorded
+                        separately so retractions stay auditable. */}
+                    {tip.status === "approved" ? (
                       <button
-                        onClick={() => handleStatusChange(tip.id, "rejected")}
+                        onClick={() => {
+                          setReasonFor({ tipId: tip.id, status: "removed" });
+                          setReasonText("");
+                        }}
                         disabled={isProcessing}
-                        className="chamfer cursor-pointer border border-red-dark/60 bg-red-dim px-3 py-1 font-mono text-xs font-bold text-red-light transition-all hover:bg-red/20 active:scale-95 disabled:opacity-50"
+                        className="chamfer cursor-pointer border border-border bg-surface-2 px-3 py-1 font-mono text-xs font-bold text-muted transition-all hover:text-foreground active:scale-95 disabled:opacity-50"
                       >
-                        {isProcessing ? "..." : "✕ Reject"}
+                        ↩ Take down
                       </button>
+                    ) : (
+                      tip.status !== "rejected" && (
+                        <button
+                          onClick={() => {
+                            setReasonFor({ tipId: tip.id, status: "rejected" });
+                            setReasonText("");
+                          }}
+                          disabled={isProcessing}
+                          className="chamfer cursor-pointer border border-red-dark/60 bg-red-dim px-3 py-1 font-mono text-xs font-bold text-red-light transition-all hover:bg-red/20 active:scale-95 disabled:opacity-50"
+                        >
+                          ✕ Reject
+                        </button>
+                      )
                     )}
                   </div>
                 </div>
+
+                {/* Reason box — required before a reject or take-down lands */}
+                {reasonFor?.tipId === tip.id && (
+                  <div className="animate-scale-in mb-3 rounded-lg border border-border bg-surface-2/60 p-3">
+                    <label
+                      htmlFor={`reason-${tip.id}`}
+                      className="mb-1.5 block font-mono text-[10px] uppercase tracking-widest text-muted"
+                    >
+                      {reasonFor.status === "removed"
+                        ? "Why is this being taken down?"
+                        : "Why is this being rejected?"}
+                    </label>
+
+                    <textarea
+                      id={`reason-${tip.id}`}
+                      value={reasonText}
+                      onChange={(e) => setReasonText(e.target.value)}
+                      rows={2}
+                      maxLength={500}
+                      autoFocus
+                      placeholder={
+                        reasonFor.status === "removed"
+                          ? "e.g. The night canteen changed hours this semester, so this is now wrong."
+                          : "e.g. Duplicate of an existing tip about the same dhaba."
+                      }
+                      className="w-full resize-y text-[13px]"
+                    />
+
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                      <span
+                        className={`font-mono text-[10px] ${
+                          reasonText.trim().length < 8
+                            ? "text-muted"
+                            : "text-green"
+                        }`}
+                      >
+                        {reasonText.trim().length < 8
+                          ? `${8 - reasonText.trim().length} more characters needed`
+                          : "✓ reason will be shown to the poster"}
+                      </span>
+
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          onClick={() => {
+                            setReasonFor(null);
+                            setReasonText("");
+                          }}
+                          className="chamfer cursor-pointer border border-border px-2.5 py-1 font-mono text-[11px] text-muted transition-colors hover:text-foreground active:scale-95"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          onClick={() =>
+                            handleStatusChange(
+                              tip.id,
+                              reasonFor.status,
+                              reasonText.trim(),
+                            )
+                          }
+                          disabled={isProcessing || reasonText.trim().length < 8}
+                          className="chamfer cursor-pointer border border-red-dark/60 bg-red-dim px-3 py-1 font-mono text-[11px] font-bold text-red-light transition-all hover:bg-red/20 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          {isProcessing
+                            ? "…"
+                            : reasonFor.status === "removed"
+                              ? "Confirm take-down"
+                              : "Confirm reject"}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* An existing moderator note, so the decision stays visible */}
+                {tip.moderator_note && reasonFor?.tipId !== tip.id && (
+                  <div className="mb-3 rounded-lg border border-border bg-surface-2/40 p-2.5">
+                    <p className="font-mono text-[9px] uppercase tracking-widest text-muted">
+                      Moderator reason
+                      {tip.moderated_at
+                        ? ` · ${relativeTime(tip.moderated_at)}`
+                        : ""}
+                    </p>
+                    <p className="mt-1 text-[13px] leading-relaxed text-secondary">
+                      {tip.moderator_note}
+                    </p>
+                  </div>
+                )}
 
                 {/* Content */}
                 <p className="mb-3 border-t border-border/50 pt-2.5 text-sm leading-relaxed text-secondary">

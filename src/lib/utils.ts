@@ -30,12 +30,16 @@ export const STATUS_STYLES: Record<TipStatus, string> = {
   pending: "bg-purple-dim/60 text-purple-light border-purple-dark/60",
   approved: "bg-green-dim text-green border-green/40",
   rejected: "bg-red-dim text-red-light border-red-dark/60",
+  // Taken down after being live — greyed rather than red, because the tip
+  // isn't necessarily bad, it's just no longer accurate.
+  removed: "bg-surface-2 text-muted border-border",
 };
 
 export const STATUS_DOT: Record<TipStatus, string> = {
   pending: "bg-purple-light",
   approved: "bg-green",
   rejected: "bg-red",
+  removed: "bg-muted",
 };
 
 /** Relative time formatting without external deps */

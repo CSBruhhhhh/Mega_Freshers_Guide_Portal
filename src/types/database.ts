@@ -9,7 +9,9 @@ export const CATEGORIES = [
 
 export type Category = (typeof CATEGORIES)[number];
 
-export type TipStatus = "pending" | "approved" | "rejected";
+// "rejected" = never went live. "removed" = was live, later found wrong or
+// stale. Keeping them distinct makes retractions auditable.
+export type TipStatus = "pending" | "approved" | "rejected" | "removed";
 
 export type Role = "fresher" | "senior" | "moderator";
 
@@ -24,18 +26,24 @@ export type Database = {
           name: string;
           role: Role;
           created_at: string;
+          author_key: string | null;
+          submitted_count: number;
+          approved_count: number;
+          karma: number;
         };
         Insert: {
           id?: string;
           name: string;
           role?: Role;
           created_at?: string;
+          author_key?: string | null;
         };
         Update: {
           id?: string;
           name?: string;
           role?: Role;
           created_at?: string;
+          author_key?: string | null;
         };
         Relationships: [];
       };
@@ -52,6 +60,8 @@ export type Database = {
           media_url: string | null;
           media_type: MediaType | null;
           vote_score: number;
+          moderator_note: string | null;
+          moderated_at: string | null;
         };
         Insert: {
           id?: string;
@@ -65,6 +75,8 @@ export type Database = {
           media_url?: string | null;
           media_type?: MediaType | null;
           vote_score?: number;
+          moderator_note?: string | null;
+          moderated_at?: string | null;
         };
         Update: {
           id?: string;
@@ -78,6 +90,8 @@ export type Database = {
           media_url?: string | null;
           media_type?: MediaType | null;
           vote_score?: number;
+          moderator_note?: string | null;
+          moderated_at?: string | null;
         };
         Relationships: [];
       };
@@ -147,4 +161,15 @@ export type Database = {
 export type Profile = Database["public"]["Tables"]["profiles"]["Row"];
 export type Tip = Database["public"]["Tables"]["tips"]["Row"];
 export type Moderation = Database["public"]["Tables"]["moderation"]["Row"];
+
+/** The slice of a profile the feed shows next to a tip. */
+export type TipAuthor = {
+  id: string;
+  name: string;
+  approved_count: number;
+  karma: number;
+};
+
+/** A tip with its author joined in, as GET /api/tips returns it. */
+export type TipWithAuthor = Tip & { author?: TipAuthor | null };
 export type Vote = Database["public"]["Tables"]["votes"]["Row"];
