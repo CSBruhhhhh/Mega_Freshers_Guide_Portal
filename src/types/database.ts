@@ -27,6 +27,8 @@ export type Database = {
           role: Role;
           created_at: string;
           author_key: string | null;
+          // Links the profile to a Supabase auth user (migration 006).
+          user_id: string | null;
           submitted_count: number;
           approved_count: number;
           karma: number;
@@ -37,6 +39,7 @@ export type Database = {
           role?: Role;
           created_at?: string;
           author_key?: string | null;
+          user_id?: string | null;
         };
         Update: {
           id?: string;
@@ -44,6 +47,7 @@ export type Database = {
           role?: Role;
           created_at?: string;
           author_key?: string | null;
+          user_id?: string | null;
         };
         Relationships: [];
       };

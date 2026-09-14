@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabase } from "@/lib/supabase";
+import { getServerSupabase, getViewer } from "@/lib/supabase-server";
 import { moderateTip } from "@/lib/moderation";
 import { CATEGORIES, type Category, type TipStatus } from "@/types/database";
 
@@ -24,7 +24,7 @@ function isStatus(value: string): value is TipStatus {
 export async function GET(request: NextRequest) {
   let supabase;
   try {
-    supabase = getSupabase();
+    supabase = await getServerSupabase();
   } catch (err) {
     return NextResponse.json({ error: (err as Error).message }, { status: 500 });
   }
@@ -66,9 +66,17 @@ export async function GET(request: NextRequest) {
 // body: { title, content, category, location?, submitted_by? }
 // returns: { tip, moderation, moderation_error? }
 export async function POST(request: NextRequest) {
+  const viewer = await getViewer();
+  if (!viewer) {
+    return NextResponse.json(
+      { error: "Sign in to post a tip." },
+      { status: 401 },
+    );
+  }
+
   let supabase;
   try {
-    supabase = getSupabase();
+    supabase = await getServerSupabase();
   } catch (err) {
     return NextResponse.json({ error: (err as Error).message }, { status: 500 });
   }
@@ -87,11 +95,8 @@ export async function POST(request: NextRequest) {
     content,
     category,
     location,
-    submitted_by,
     media_url,
     media_type,
-    author_key,
-    author_name,
   } = body;
 
   if (!isCategory(category)) {
@@ -105,36 +110,10 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // Resolve the browser's author key to a profile, creating one on first
-  // post. Same trust model as votes: not tamper-proof, just enough to give
-  // a person continuity and let reputation accrue.
-  let authorId: string | null = submitted_by ?? null;
-
-  if (!authorId && typeof author_key === "string" && author_key.length >= 8) {
-    const name =
-      typeof author_name === "string" && author_name.trim()
-        ? author_name.trim().slice(0, 40)
-        : "Anonymous senior";
-
-    const { data: existing } = await supabase
-      .from("profiles")
-      .select("id")
-      .eq("author_key", author_key)
-      .maybeSingle();
-
-    if (existing) {
-      authorId = existing.id;
-      // Let someone correct their display name on a later post.
-      await supabase.from("profiles").update({ name }).eq("id", existing.id);
-    } else {
-      const { data: created } = await supabase
-        .from("profiles")
-        .insert({ name, role: "senior", author_key })
-        .select("id")
-        .single();
-      authorId = created?.id ?? null;
-    }
-  }
+  // The signed-in profile is the author. The RLS policy "tips insert own"
+  // also requires submitted_by = current_profile_id(), so a forged value in
+  // the request body would be rejected by Postgres regardless.
+  const authorId = viewer.profileId;
 
   const { data: tip, error } = await supabase
     .from("tips")

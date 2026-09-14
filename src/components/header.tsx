@@ -1,14 +1,15 @@
 "use client";
 
 import { motion } from "framer-motion";
-import type { Role } from "@/types/database";
 import type { College } from "./welcome";
-import { RoleSwitcher } from "./role-switcher";
+import { AuthButton } from "./auth-button";
+import type { Viewer } from "@/lib/use-viewer";
 import { CollegeMark } from "./college-mark";
 
 interface HeaderProps {
-  currentRole: Role;
-  onRoleChange: (role: Role) => void;
+  viewer: Viewer | null | undefined;
+  onSignIn: () => Promise<void>;
+  onSignOut: () => Promise<void>;
   college?: College;
   onChangeCollege?: () => void;
 }
@@ -21,8 +22,9 @@ const TICKER = [
 ];
 
 export function Header({
-  currentRole,
-  onRoleChange,
+  viewer,
+  onSignIn,
+  onSignOut,
   college,
   onChangeCollege,
 }: HeaderProps) {
@@ -75,7 +77,7 @@ export function Header({
             )}
           </div>
 
-          <RoleSwitcher currentRole={currentRole} onRoleChange={onRoleChange} />
+          <AuthButton viewer={viewer} onSignIn={onSignIn} onSignOut={onSignOut} />
         </div>
       </div>
 

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabase } from "@/lib/supabase";
+import { getServerSupabase, getViewer } from "@/lib/supabase-server";
 import type { Moderation, Tip, TipStatus } from "@/types/database";
 
 const STATUSES: readonly TipStatus[] = ["pending", "approved", "rejected"];
@@ -21,9 +21,17 @@ function firstModeration(value: unknown): Moderation | null {
 // GET /api/moderation?status=all     -> every tip regardless of status
 // GET /api/moderation?flagged=true   -> only tips flagged duplicate or conflict
 export async function GET(request: NextRequest) {
+  const viewer = await getViewer();
+  if (!viewer?.isModerator) {
+    return NextResponse.json(
+      { error: "Moderator access required." },
+      { status: viewer ? 403 : 401 },
+    );
+  }
+
   let supabase;
   try {
-    supabase = getSupabase();
+    supabase = await getServerSupabase();
   } catch (err) {
     return NextResponse.json({ error: (err as Error).message }, { status: 500 });
   }

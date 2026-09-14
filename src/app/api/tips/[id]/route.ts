@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabase } from "@/lib/supabase";
+import { getServerSupabase, getViewer } from "@/lib/supabase-server";
 import type { TipStatus } from "@/types/database";
 
 // "pending" is the insert-time default and isn't something the dashboard sets.
@@ -18,9 +18,23 @@ export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  // Checked here so the caller gets a clear 401/403 instead of an empty
+  // result. The real enforcement is the "tips moderate" RLS policy — this
+  // check is a courtesy, not the security boundary.
+  const viewer = await getViewer();
+  if (!viewer) {
+    return NextResponse.json({ error: "Sign in to moderate." }, { status: 401 });
+  }
+  if (!viewer.isModerator) {
+    return NextResponse.json(
+      { error: "Only moderators can change a tip's status." },
+      { status: 403 },
+    );
+  }
+
   let supabase;
   try {
-    supabase = getSupabase();
+    supabase = await getServerSupabase();
   } catch (err) {
     return NextResponse.json({ error: (err as Error).message }, { status: 500 });
   }

@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from "react";
 import {
   CATEGORIES,
   type Category,
-  type Role,
   type TipWithAuthor as Tip,
 } from "@/types/database";
 import { Header } from "@/components/header";
@@ -18,6 +17,7 @@ import { Particles } from "@/components/particles";
 import { TipModal } from "@/components/tip-modal";
 import { ToastProvider } from "@/components/toast";
 import { Welcome, COLLEGES, type College } from "@/components/welcome";
+import { useViewer } from "@/lib/use-viewer";
 import { AnimatePresence, motion } from "framer-motion";
 import { CampusMap } from "@/components/campus-map";
 
@@ -32,7 +32,7 @@ const EMPTY_COUNTS = Object.fromEntries(
 ) as Record<Category, number>;
 
 function Portal() {
-  const [role, setRole] = useState<Role>("fresher");
+  const { viewer, signIn, signOut } = useViewer();
   const [viewMode, setViewMode] = useState<"feed" | "map">("feed");
   const [activeCategory, setActiveCategory] = useState<Category | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
@@ -86,7 +86,7 @@ function Portal() {
 
   // Everything is fetched once and filtered on the client, so switching
   // category or typing a search query is instant (and animated) instead of round-tripping the API.
-  const requestKey = `${role}#${reloadCount}`;
+  const requestKey = `${viewer?.profileId ?? "anon"}#${reloadCount}`;
 
   useEffect(() => {
     let cancelled = false;
@@ -161,8 +161,10 @@ function Portal() {
     );
   }, [allTips, activeCategory, approvedOnly, searchQuery, sort]);
 
-  const canSubmit = role === "senior" || role === "moderator";
-  const isModerator = role === "moderator";
+  // Signing in is what grants posting. Moderation comes from the profile row
+  // and is enforced by RLS — the UI hiding the button is only a convenience.
+  const canSubmit = Boolean(viewer);
+  const isModerator = viewer?.isModerator ?? false;
   const showQueue = isModerator && moderatorTab === "queue";
 
   // Nothing rendered until we know the saved campus, so returning visitors
@@ -197,8 +199,9 @@ function Portal() {
       transition={{ type: "spring", damping: 26, stiffness: 260 }}
     >
       <Header
-        currentRole={role}
-        onRoleChange={setRole}
+        viewer={viewer}
+        onSignIn={signIn}
+        onSignOut={signOut}
         college={college}
         onChangeCollege={clearCollege}
       />

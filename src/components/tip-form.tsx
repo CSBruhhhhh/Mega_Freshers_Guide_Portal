@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { CATEGORIES, type Category } from "@/types/database";
 import { CATEGORY_COLOR, CATEGORY_EMOJI, capitalize } from "@/lib/utils";
 import { MediaUpload, type UploadedMedia } from "./media-upload";
@@ -16,39 +16,11 @@ export function TipForm({ onSubmitted }: TipFormProps) {
   const [category, setCategory] = useState<Category>("general");
   const [location, setLocation] = useState("");
   const [media, setMedia] = useState<UploadedMedia | null>(null);
-  // Display name, remembered so a returning senior keeps building reputation
-  // against the same profile instead of starting over each visit.
-  const [authorName, setAuthorName] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
   const accent = CATEGORY_COLOR[category];
-
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      try {
-        setAuthorName(localStorage.getItem("mfg:author-name") ?? "");
-      } catch {
-        /* storage blocked - they'll post as Anonymous senior */
-      }
-    });
-    return () => cancelAnimationFrame(frame);
-  }, []);
-
-  /** Same per-browser key the voting rail uses. */
-  function getAuthorKey(): string {
-    try {
-      let key = localStorage.getItem("mfg:voter-key");
-      if (!key) {
-        key = crypto.randomUUID();
-        localStorage.setItem("mfg:voter-key", key);
-      }
-      return key;
-    } catch {
-      return crypto.randomUUID();
-    }
-  }
   const toast = useToast();
 
   async function handleSubmit(e: FormEvent) {
@@ -68,8 +40,6 @@ export function TipForm({ onSubmitted }: TipFormProps) {
           location: location.trim() || undefined,
           media_url: media?.url,
           media_type: media?.type,
-          author_key: getAuthorKey(),
-          author_name: authorName.trim() || undefined,
         }),
       });
 
@@ -84,13 +54,6 @@ export function TipForm({ onSubmitted }: TipFormProps) {
       setContent("");
       setLocation("");
       setMedia(null);
-      try {
-        if (authorName.trim()) {
-          localStorage.setItem("mfg:author-name", authorName.trim());
-        }
-      } catch {
-        /* not fatal */
-      }
       // Surface what the AI actually decided instead of a generic "submitted".
       const flagged =
         data.moderation?.duplicate || data.moderation?.conflict;
@@ -128,27 +91,6 @@ export function TipForm({ onSubmitted }: TipFormProps) {
       </p>
 
       <div className="space-y-3">
-        <div>
-          <label
-            htmlFor="tip-author"
-            className="mb-1 block font-mono text-[10px] uppercase tracking-wider text-muted"
-          >
-            Your name <span className="text-muted/60">(optional)</span>
-          </label>
-          <input
-            id="tip-author"
-            type="text"
-            value={authorName}
-            onChange={(e) => setAuthorName(e.target.value)}
-            placeholder="e.g. Ananya, 3rd yr CSE"
-            maxLength={40}
-            className="w-full"
-          />
-          <p className="mt-1 font-mono text-[9px] leading-relaxed text-muted/80">
-            {"// approved tips build your reputation - leave blank to stay anonymous"}
-          </p>
-        </div>
-
         <div>
           <label
             htmlFor="tip-title"

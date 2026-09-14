@@ -1,35 +1,44 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabase } from "@/lib/supabase";
+import { getServerSupabase, getViewer } from "@/lib/supabase-server";
 
 // POST /api/tips/:id/vote
-// body: { voter_key: string, value: 1 | -1 | 0 }   (0 clears an existing vote)
+// body: { value: 1 | -1 | 0 }   (0 clears an existing vote)
 // returns: { score: number, value: -1 | 0 | 1 }
+//
+// Identity comes from the session, never from the request body — otherwise a
+// caller could vote as somebody else by sending their key.
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const viewer = await getViewer();
+  if (!viewer) {
+    return NextResponse.json(
+      { error: "Sign in to vote." },
+      { status: 401 },
+    );
+  }
+
   let supabase;
   try {
-    supabase = getSupabase();
+    supabase = await getServerSupabase();
   } catch (err) {
     return NextResponse.json({ error: (err as Error).message }, { status: 500 });
   }
 
   const { id } = await params;
   const body = await request.json().catch(() => null);
-  const voterKey = body?.voter_key;
   const value = body?.value;
-
-  if (typeof voterKey !== "string" || voterKey.length < 8) {
-    return NextResponse.json({ error: "voter_key is required" }, { status: 400 });
-  }
 
   if (value !== 1 && value !== -1 && value !== 0) {
     return NextResponse.json({ error: "value must be 1, -1 or 0" }, { status: 400 });
   }
 
+  // The RLS policy on `votes` requires voter_key = auth.uid(), so this is the
+  // only value that will be accepted anyway.
+  const voterKey = viewer.userId;
+
   if (value === 0) {
-    // Clearing a vote — removing the row lets the trigger recompute the score.
     const { error } = await supabase
       .from("votes")
       .delete()
@@ -40,8 +49,6 @@ export async function POST(
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
   } else {
-    // One vote per (tip, voter): upsert flips an existing vote rather than
-    // stacking a second one.
     const { error } = await supabase
       .from("votes")
       .upsert(
