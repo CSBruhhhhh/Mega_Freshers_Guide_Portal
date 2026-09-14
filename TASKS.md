@@ -30,7 +30,7 @@
 
 ### Verify
 - [x] `npm run dev` works — **User + Claude Code**
-- [x] Can read tips back from Supabase — **Verified** (smoke test tip returned)
+- [x] Can read tips back from Supabase — **Verified**
 - [x] Can create a tip via UI — **Verified**
 
 ---
@@ -47,16 +47,40 @@
 - [x] Main page composition (replaces Milestone 1 test page) — **Antigravity**
 - [x] Layout update (dark mode class, theme colors) — **Antigravity**
 - [x] Refactor page data fetching (cancellation + derived loading) — **Claude Code**
-- [x] Verify build passes (`npm run build`) — **Antigravity** (Clean build verified)
-- [ ] Visual review by user — **User**
+- [x] Verify build passes (`npm run build`) — **Antigravity**
+- [x] Visual review by user — **User**
 
 ---
 
-## Milestone 3 — AI Moderation *(Next up!)*
-- [ ] LLM-based duplicate detection on tip submit
-- [ ] Conflict detection (contradicting tips)
-- [ ] Moderation queue UI / view for flagged tips (accessible to `moderator` role)
-- [ ] Auto-set `similarity_score`, `duplicate`, `conflict`, and `reason` in `moderation` table
+## Milestone 3 — AI Moderation *(in progress)*
+
+**LLM provider: Gemini** (`gemini-2.5-flash` via REST, no SDK dependency).
+Key lives in `.env.local` as `GEMINI_API_KEY` — **server-side only, never `NEXT_PUBLIC_`**.
+
+### Backend — **Claude Code**
+- [x] `src/lib/moderation.ts` — Gemini call, structured JSON output, score clamping
+- [x] Duplicate + conflict detection prompt (conservative: prefers false when unsure)
+- [x] Wire into `POST /api/tips` — best-effort, never blocks tip creation
+- [x] Auto-write `similarity_score` / `duplicate` / `conflict` / `reason` to `moderation`
+- [x] `GET /api/moderation` — queue with embedded verdicts
+- [x] `PATCH /api/tips/:id` — approve / reject
+- [x] `?status=` filter added to `GET /api/tips`
+- [ ] Verify the real Gemini call end-to-end — **blocked on user providing `GEMINI_API_KEY`**
+
+### Frontend — **Antigravity**
+- [x] Moderator dashboard for `role === 'moderator'` (`src/components/moderation-queue.tsx`)
+- [x] Similarity score gauge, ⚠️ duplicate/conflict pills, AI reason box
+- [x] 1-click Approve / Reject wired to `PATCH /api/tips/:id`
+- [x] "Verified Only" toggle for fresher browsing + switchable view for moderators
+- [x] Build verified clean (`npm run build` code 0)
+
+### API contract (stable — built against this)
+```
+GET   /api/tips?category=&status=      -> { tips: Tip[] }
+POST  /api/tips                        -> 201 { tip, moderation, moderation_error? }
+GET   /api/moderation?status=&flagged= -> { items: [{ tip, moderation | null }] }
+PATCH /api/tips/:id  { status }        -> { tip }   200 / 400 / 404
+```
 
 ---
 
