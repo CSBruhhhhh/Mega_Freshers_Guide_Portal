@@ -28,15 +28,27 @@ security definer
 set search_path = public
 as $$
 declare
-  target uuid := coalesce(new.tip_id, old.tip_id);
+  target uuid;
 begin
+  -- Pick the row that actually exists for this operation. coalesce(new.., old..)
+  -- does NOT work here: it evaluates both arguments, and NEW is unassigned on
+  -- DELETE (OLD likewise on INSERT), which raises
+  -- "record new is not assigned yet".
+  if tg_op = 'DELETE' then
+    target := old.tip_id;
+  else
+    target := new.tip_id;
+  end if;
+
   update tips
      set vote_score = (
        select coalesce(sum(value), 0) from votes where tip_id = target
      )
    where id = target;
+
   return null;
-end $$;
+end;
+$$;
 
 drop trigger if exists votes_sync on votes;
 create trigger votes_sync

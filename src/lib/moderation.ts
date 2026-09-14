@@ -11,7 +11,9 @@ export type ModerationVerdict = {
 // Only the fields the model needs to judge a tip — keeps the prompt small.
 type TipSummary = Pick<Tip, "id" | "title" | "content" | "location">;
 
-const GEMINI_MODEL = process.env.GEMINI_MODEL ?? "gemini-2.5-flash";
+// gemini-2.5-flash is closed to new API keys; the API itself points new
+// projects at 3.6-flash. Override with GEMINI_MODEL if you need another.
+const GEMINI_MODEL = process.env.GEMINI_MODEL ?? "gemini-3.6-flash";
 const GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
 
 // How many existing tips from the same category to compare against. Campus

@@ -17,7 +17,8 @@ begin
       add constraint tips_media_type_check
       check (media_type is null or media_type in ('image', 'video'));
   end if;
-end $$;
+end;
+$$;
 
 -- 2. Storage bucket for the uploaded files ---------------------------
 insert into storage.buckets (id, name, public)
