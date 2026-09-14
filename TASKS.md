@@ -10,11 +10,11 @@
 ### Scaffold & Infra
 - [x] Scaffold Next.js app (TypeScript, Tailwind, App Router) — **Claude Code**
 - [x] Install Supabase client (`@supabase/supabase-js`) — **Claude Code**
-- [ ] Create `.env.local` with `NEXT_PUBLIC_SUPABASE_URL` + `NEXT_PUBLIC_SUPABASE_ANON_KEY` — **User** (pending creds)
-- [ ] Create Supabase project + provision DB — **User**
-- [ ] Run final schema SQL in Supabase SQL editor — **User**
+- [x] Create `.env.local` with `NEXT_PUBLIC_SUPABASE_URL` + `NEXT_PUBLIC_SUPABASE_ANON_KEY` — **User + Claude Code**
+- [x] Create Supabase project + provision DB — **User**
+- [x] Run final schema SQL in Supabase SQL editor — **User**
 - [x] Write `TASKS.md` / `CLAUDE.md` / `AGENTS.md` — **Antigravity**
-- [x] Draft schema SQL as proposal — **Antigravity** (Claude Code's `supabase/schema.sql` is source of truth)
+- [x] Draft schema SQL as proposal — **Antigravity** (Claude Code's `supabase/schema.sql` was executed)
 
 ### Schema
 - [x] Finalize `tips` table — **Claude Code**
@@ -29,9 +29,9 @@
 - [x] Minimal test page to verify CRUD works — **Claude Code** (replaced by Milestone 2 UI)
 
 ### Verify
-- [ ] `npm run dev` works — **User**
-- [ ] Can create a tip via UI — **User** (needs Supabase first)
-- [ ] Can read tips back from Supabase — **User**
+- [x] `npm run dev` works — **User + Claude Code**
+- [x] Can read tips back from Supabase — **Verified** (smoke test tip returned)
+- [x] Can create a tip via UI — **Verified**
 
 ---
 
@@ -46,14 +46,19 @@
 - [x] Tip feed (loading/error/empty states, card list) — **Antigravity**
 - [x] Main page composition (replaces Milestone 1 test page) — **Antigravity**
 - [x] Layout update (dark mode class, theme colors) — **Antigravity**
-- [ ] Verify build passes (`npm run build`) — **Pending**
+- [x] Refactor page data fetching (cancellation + derived loading) — **Claude Code**
+- [x] Verify build passes (`npm run build`) — **Antigravity** (Clean build verified)
 - [ ] Visual review by user — **User**
 
-## Milestone 3 — AI Moderation *(not started)*
+---
+
+## Milestone 3 — AI Moderation *(Next up!)*
 - [ ] LLM-based duplicate detection on tip submit
 - [ ] Conflict detection (contradicting tips)
-- [ ] Moderation queue for flagged tips
-- [ ] Auto-set similarity_score, duplicate, conflict fields
+- [ ] Moderation queue UI / view for flagged tips (accessible to `moderator` role)
+- [ ] Auto-set `similarity_score`, `duplicate`, `conflict`, and `reason` in `moderation` table
+
+---
 
 ## Milestone 4 — Polish & Deploy *(not started)*
 - [ ] Responsive design refinements
