@@ -2,7 +2,9 @@
 
 import { useState, type FormEvent } from "react";
 import { CATEGORIES, type Category } from "@/types/database";
-import { CATEGORY_EMOJI, capitalize } from "@/lib/utils";
+import { CATEGORY_COLOR, CATEGORY_EMOJI, capitalize } from "@/lib/utils";
+import { MediaUpload, type UploadedMedia } from "./media-upload";
+import { useToast } from "./toast";
 
 interface TipFormProps {
   onSubmitted: () => void;
@@ -13,15 +15,19 @@ export function TipForm({ onSubmitted }: TipFormProps) {
   const [content, setContent] = useState("");
   const [category, setCategory] = useState<Category>("general");
   const [location, setLocation] = useState("");
+  const [media, setMedia] = useState<UploadedMedia | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState(false);
+  const [success, setSuccess] = useState<string | null>(null);
+
+  const accent = CATEGORY_COLOR[category];
+  const toast = useToast();
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setSubmitting(true);
     setError(null);
-    setSuccess(false);
+    setSuccess(null);
 
     try {
       const res = await fetch("/api/tips", {
@@ -32,6 +38,8 @@ export function TipForm({ onSubmitted }: TipFormProps) {
           content,
           category,
           location: location.trim() || undefined,
+          media_url: media?.url,
+          media_type: media?.type,
         }),
       });
 
@@ -42,16 +50,24 @@ export function TipForm({ onSubmitted }: TipFormProps) {
         return;
       }
 
-      // Success — clear form and notify parent
       setTitle("");
       setContent("");
-      setCategory("general");
       setLocation("");
-      setSuccess(true);
+      setMedia(null);
+      // Surface what the AI actually decided instead of a generic "submitted".
+      const flagged =
+        data.moderation?.duplicate || data.moderation?.conflict;
+      toast({
+        tone: flagged ? "warn" : "success",
+        title: flagged ? "Submitted — and flagged" : "Tip submitted",
+        detail: data.moderation
+          ? flagged
+            ? "The AI thinks this overlaps an existing tip. A moderator will decide."
+            : "No duplicates found. Waiting on moderator review."
+          : "Pending review (AI check unavailable).",
+      });
+      setSuccess(null);
       onSubmitted();
-
-      // Clear success message after 3s
-      setTimeout(() => setSuccess(false), 3000);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Network error");
     } finally {
@@ -60,19 +76,27 @@ export function TipForm({ onSubmitted }: TipFormProps) {
   }
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="rounded-lg border border-border bg-card p-5"
-    >
-      <h2 className="mb-4 font-mono text-xs font-bold uppercase tracking-widest text-amber">
-        + Submit a Tip
+    <form onSubmit={handleSubmit} className="panel hud relative overflow-hidden p-5">
+      <span
+        aria-hidden
+        className="absolute inset-x-0 top-0 h-px transition-colors duration-500"
+        style={{ background: `linear-gradient(90deg, transparent, ${accent}, transparent)` }}
+      />
+
+      <h2 className="font-mono text-[10px] font-bold uppercase tracking-widest text-purple-light">
+        + Submit a tip
       </h2>
+      <p className="mb-4 mt-1 font-mono text-[10px] text-muted">
+        {"// screened by AI, reviewed by a human"}
+      </p>
 
       <div className="space-y-3">
-        {/* Title */}
         <div>
-          <label htmlFor="tip-title" className="mb-1 block font-mono text-[11px] text-muted">
-            TITLE
+          <label
+            htmlFor="tip-title"
+            className="mb-1 block font-mono text-[10px] uppercase tracking-wider text-muted"
+          >
+            Title
           </label>
           <input
             id="tip-title"
@@ -81,79 +105,117 @@ export function TipForm({ onSubmitted }: TipFormProps) {
             onChange={(e) => setTitle(e.target.value)}
             placeholder="e.g. Best late-night food near campus"
             required
+            maxLength={120}
             className="w-full"
           />
         </div>
 
-        {/* Content */}
         <div>
-          <label htmlFor="tip-content" className="mb-1 block font-mono text-[11px] text-muted">
-            CONTENT
-          </label>
+          <div className="mb-1 flex items-center justify-between">
+            <label
+              htmlFor="tip-content"
+              className="font-mono text-[10px] uppercase tracking-wider text-muted"
+            >
+              Content
+            </label>
+            <span
+              className={`font-mono text-[10px] tabular-nums ${
+                content.length > 4500 ? "text-red-light" : "text-muted/70"
+              }`}
+            >
+              {content.length}/5000
+            </span>
+          </div>
           <textarea
             id="tip-content"
             value={content}
             onChange={(e) => setContent(e.target.value)}
-            placeholder="Share your insider knowledge..."
+            placeholder="Share your insider knowledge… go into detail — which block, what time, how much it costs, what to avoid. Line breaks are kept."
             required
-            rows={4}
+            rows={7}
+            maxLength={5000}
             className="w-full resize-y"
           />
         </div>
 
-        {/* Category + Location row */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label htmlFor="tip-category" className="mb-1 block font-mono text-[11px] text-muted">
-              CATEGORY
-            </label>
-            <select
-              id="tip-category"
-              value={category}
-              onChange={(e) => setCategory(e.target.value as Category)}
-              className="w-full"
-            >
-              {CATEGORIES.map((cat) => (
-                <option key={cat} value={cat}>
-                  {CATEGORY_EMOJI[cat]} {capitalize(cat)}
-                </option>
-              ))}
-            </select>
-          </div>
+        <div>
+          <label className="mb-1.5 block font-mono text-[10px] uppercase tracking-wider text-muted">
+            Category
+          </label>
+          <div className="flex flex-wrap gap-1.5">
+            {CATEGORIES.map((cat) => {
+              const active = category === cat;
+              const tone = CATEGORY_COLOR[cat];
 
-          <div>
-            <label htmlFor="tip-location" className="mb-1 block font-mono text-[11px] text-muted">
-              LOCATION <span className="text-muted/60">(optional)</span>
-            </label>
-            <input
-              id="tip-location"
-              type="text"
-              value={location}
-              onChange={(e) => setLocation(e.target.value)}
-              placeholder="e.g. Near Gate 2"
-            />
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setCategory(cat)}
+                  style={
+                    active
+                      ? {
+                          background: `${tone}1f`,
+                          color: tone,
+                          borderColor: `${tone}66`,
+                          boxShadow: `0 0 16px -6px ${tone}`,
+                        }
+                      : undefined
+                  }
+                  className={`cursor-pointer rounded-md border px-2 py-1 font-mono text-[10px] transition-all duration-200 hover:-translate-y-0.5 active:scale-95 ${
+                    active
+                      ? "font-bold"
+                      : "border-border bg-surface/60 text-muted hover:text-foreground"
+                  }`}
+                >
+                  {CATEGORY_EMOJI[cat]} {capitalize(cat)}
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        {/* Error / Success messages */}
+        <div>
+          <label
+            htmlFor="tip-location"
+            className="mb-1 block font-mono text-[10px] uppercase tracking-wider text-muted"
+          >
+            Location <span className="text-muted/60">(optional)</span>
+          </label>
+          <input
+            id="tip-location"
+            type="text"
+            value={location}
+            onChange={(e) => setLocation(e.target.value)}
+            placeholder="e.g. Near Gate 2"
+            className="w-full"
+          />
+        </div>
+
+        <div>
+          <label className="mb-1.5 block font-mono text-[10px] uppercase tracking-wider text-muted">
+            Attachment <span className="text-muted/60">(optional)</span>
+          </label>
+          <MediaUpload value={media} onChange={setMedia} />
+        </div>
+
         {error && (
-          <div className="rounded border border-red-900 bg-red-950/50 px-3 py-2 font-mono text-xs text-red-400">
+          <div className="animate-scale-in rounded-md border border-red-dark/70 bg-red-dim/50 px-3 py-2 font-mono text-[11px] text-red-light">
             ✕ {error}
           </div>
         )}
         {success && (
-          <div className="rounded border border-green-900 bg-green-950/50 px-3 py-2 font-mono text-xs text-green-400">
-            ✓ Tip submitted — it&apos;ll be reviewed before going live
+          <div className="animate-scale-in rounded-md border border-green/40 bg-green-dim/60 px-3 py-2 font-mono text-[11px] text-green">
+            ✓ {success}
           </div>
         )}
 
-        {/* Submit button */}
         <button
           type="submit"
           disabled={submitting}
-          className="w-full cursor-pointer rounded-md bg-amber px-4 py-2.5 text-sm font-bold text-black transition-colors hover:bg-amber-light disabled:cursor-not-allowed disabled:opacity-50"
+          className="chamfer spectrum-bg w-full cursor-pointer px-4 py-2.5 text-sm font-bold text-black transition-all duration-200 hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {submitting ? "Submitting..." : "Submit Tip"}
+          {submitting ? "Checking for duplicates…" : "Submit tip →"}
         </button>
       </div>
     </form>

@@ -1,49 +1,80 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState } from "react";
 import type { ModerationQueueItem } from "@/app/api/moderation/route";
 import type { TipStatus } from "@/types/database";
-import { CATEGORY_EMOJI, STATUS_STYLES, relativeTime, capitalize } from "@/lib/utils";
+import {
+  CATEGORY_EMOJI,
+  CATEGORY_COLOR,
+  STATUS_STYLES,
+  STATUS_DOT,
+  relativeTime,
+  capitalize,
+} from "@/lib/utils";
 
 interface ModerationQueueProps {
   onQueueUpdated?: () => void;
 }
 
+type QueueResult = {
+  key: string;
+  items: ModerationQueueItem[];
+  error: string | null;
+};
+
 export function ModerationQueue({ onQueueUpdated }: ModerationQueueProps) {
-  const [items, setItems] = useState<ModerationQueueItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<string>("pending");
   const [flaggedOnly, setFlaggedOnly] = useState(false);
+  const [reloadCount, setReloadCount] = useState(0);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
+  const [result, setResult] = useState<QueueResult | null>(null);
 
-  const fetchQueue = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const params = new URLSearchParams();
-      params.set("status", statusFilter);
-      if (flaggedOnly) params.set("flagged", "true");
-
-      const res = await fetch(`/api/moderation?${params.toString()}`);
-      const data = await res.json();
-
-      if (!res.ok) {
-        setError(data.error || `HTTP ${res.status}`);
-        return;
-      }
-
-      setItems(data.items);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load moderation queue");
-    } finally {
-      setLoading(false);
-    }
-  }, [statusFilter, flaggedOnly]);
+  // Identifies the fetch the UI currently wants. `loading` is derived from it,
+  // so no setState runs synchronously inside the effect (cascading renders).
+  const requestKey = `${statusFilter}#${flaggedOnly}#${reloadCount}`;
 
   useEffect(() => {
-    fetchQueue();
-  }, [fetchQueue]);
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const params = new URLSearchParams();
+        params.set("status", statusFilter);
+        if (flaggedOnly) params.set("flagged", "true");
+
+        const res = await fetch(`/api/moderation?${params.toString()}`);
+        const data = await res.json();
+        if (cancelled) return;
+
+        setResult(
+          res.ok
+            ? { key: requestKey, items: data.items, error: null }
+            : {
+                key: requestKey,
+                items: [],
+                error: data.error || `HTTP ${res.status}`,
+              },
+        );
+      } catch (err) {
+        if (cancelled) return;
+        setResult({
+          key: requestKey,
+          items: [],
+          error:
+            err instanceof Error ? err.message : "Failed to load moderation queue",
+        });
+      }
+    })();
+
+    // Drop an in-flight response if the filter changes before it lands.
+    return () => {
+      cancelled = true;
+    };
+  }, [statusFilter, flaggedOnly, requestKey]);
+
+  const loading = result?.key !== requestKey;
+  const items = loading ? [] : result.items;
+  const error = loading ? null : result.error;
 
   async function handleStatusChange(tipId: string, newStatus: TipStatus) {
     setActionLoadingId(tipId);
@@ -55,13 +86,13 @@ export function ModerationQueue({ onQueueUpdated }: ModerationQueueProps) {
       });
 
       if (!res.ok) {
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         alert(`Failed to update tip: ${data.error || res.status}`);
         return;
       }
 
-      // Re-fetch queue and notify parent
-      await fetchQueue();
+      // Bumping the token re-runs the effect above, refreshing the queue.
+      setReloadCount((n) => n + 1);
       onQueueUpdated?.();
     } catch (err) {
       alert(`Error: ${err instanceof Error ? err.message : "Network error"}`);
@@ -73,19 +104,19 @@ export function ModerationQueue({ onQueueUpdated }: ModerationQueueProps) {
   return (
     <div className="space-y-4">
       {/* Moderation Controls / Filters */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card p-3">
-        <div className="flex items-center gap-1.5">
-          <span className="font-mono text-xs font-bold uppercase tracking-wider text-amber">
-            STATUS:
+      <div className="panel flex flex-wrap items-center justify-between gap-3 p-3">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-purple-light">
+            FILTER:
           </span>
           {(["pending", "all", "approved", "rejected"] as const).map((s) => (
             <button
               key={s}
               onClick={() => setStatusFilter(s)}
-              className={`cursor-pointer rounded px-2.5 py-1 font-mono text-xs transition-colors ${
+              className={`chamfer cursor-pointer px-2.5 py-1 font-mono text-[11px] transition-all active:scale-95 ${
                 statusFilter === s
-                  ? "bg-amber text-black font-bold"
-                  : "text-muted hover:text-foreground hover:bg-card-hover"
+                  ? "bg-purple font-bold text-black shadow-[0_0_15px_-3px_var(--purple)]"
+                  : "bg-surface text-muted hover:text-foreground hover:bg-surface-2"
               }`}
             >
               {capitalize(s)}
@@ -98,7 +129,7 @@ export function ModerationQueue({ onQueueUpdated }: ModerationQueueProps) {
             type="checkbox"
             checked={flaggedOnly}
             onChange={(e) => setFlaggedOnly(e.target.checked)}
-            className="h-3.5 w-3.5 rounded border-border accent-amber"
+            className="h-3.5 w-3.5 rounded border-border accent-purple"
           />
           Flagged Only (⚡/⚠️)
         </label>
@@ -108,19 +139,19 @@ export function ModerationQueue({ onQueueUpdated }: ModerationQueueProps) {
       {loading ? (
         <div className="flex flex-col items-center gap-3 py-16">
           <div className="flex gap-1.5">
-            <span className="h-2 w-2 animate-pulse rounded-full bg-amber" style={{ animationDelay: "0ms" }} />
-            <span className="h-2 w-2 animate-pulse rounded-full bg-amber" style={{ animationDelay: "150ms" }} />
-            <span className="h-2 w-2 animate-pulse rounded-full bg-amber" style={{ animationDelay: "300ms" }} />
+            <span className="h-2 w-2 animate-pulse rounded-full bg-purple" style={{ animationDelay: "0ms" }} />
+            <span className="h-2 w-2 animate-pulse rounded-full bg-blue" style={{ animationDelay: "150ms" }} />
+            <span className="h-2 w-2 animate-pulse rounded-full bg-cyan" style={{ animationDelay: "300ms" }} />
           </div>
           <p className="font-mono text-xs text-muted">Checking moderation queue...</p>
         </div>
       ) : error ? (
-        <div className="rounded-lg border border-red-900 bg-red-950/30 p-6 text-center">
-          <p className="font-mono text-xs font-bold uppercase text-red-400">Queue Error</p>
-          <p className="text-sm text-red-300/80">{error}</p>
+        <div className="panel rounded-xl border-red-dark/60 bg-red-dim/30 p-6 text-center">
+          <p className="font-mono text-xs font-bold uppercase text-red-light">Queue Error</p>
+          <p className="text-sm text-red-light/80">{error}</p>
         </div>
       ) : items.length === 0 ? (
-        <div className="rounded-lg border border-border border-dashed p-12 text-center">
+        <div className="panel rounded-xl border-dashed p-12 text-center">
           <p className="mb-1 text-2xl">✨</p>
           <p className="font-mono text-xs font-bold uppercase text-muted">Queue is clear</p>
           <p className="mt-1 text-sm text-secondary">
@@ -129,7 +160,7 @@ export function ModerationQueue({ onQueueUpdated }: ModerationQueueProps) {
         </div>
       ) : (
         <div className="space-y-4">
-          <p className="font-mono text-[11px] text-muted">
+          <p className="font-mono text-[10px] uppercase tracking-widest text-muted">
             {items.length} item{items.length !== 1 ? "s" : ""} in moderation queue
           </p>
 
@@ -137,32 +168,51 @@ export function ModerationQueue({ onQueueUpdated }: ModerationQueueProps) {
             const isProcessing = actionLoadingId === tip.id;
             const scorePercent = moderation ? Math.round(moderation.similarity_score * 100) : 0;
             const isFlagged = moderation?.duplicate || moderation?.conflict;
+            const catColor = CATEGORY_COLOR[tip.category] ?? "#b14aff";
 
             return (
               <div
                 key={tip.id}
-                className={`rounded-lg border bg-card p-4 transition-all ${
+                className={`panel hud p-4 transition-all ${
                   isFlagged
-                    ? "border-amber-dim/80 shadow-[0_0_15px_rgba(245,158,11,0.05)]"
+                    ? "border-red-dark/60 shadow-[0_0_24px_-10px_rgba(255,59,92,0.25)]"
                     : "border-border"
                 }`}
               >
                 {/* Header Row */}
-                <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
-                  <div className="flex items-center gap-2">
+                <div className="mb-2.5 flex flex-wrap items-start justify-between gap-3">
+                  <div className="flex items-start gap-2.5">
                     <span className="text-xl leading-none">{CATEGORY_EMOJI[tip.category]}</span>
                     <div>
                       <h3 className="text-base font-semibold leading-tight text-foreground">
                         {tip.title}
                       </h3>
-                      <div className="mt-1 flex flex-wrap items-center gap-2 font-mono text-[11px]">
-                        <span className="rounded border border-amber-dim bg-amber-dim/30 px-1.5 py-0.5 text-amber-light">
+                      <div className="mt-1.5 flex flex-wrap items-center gap-2 font-mono text-[10px]">
+                        {/* Category badge */}
+                        <span
+                          className="rounded border px-1.5 py-0.5"
+                          style={{
+                            borderColor: `${catColor}66`,
+                            backgroundColor: `${catColor}18`,
+                            color: catColor,
+                          }}
+                        >
                           {capitalize(tip.category)}
                         </span>
-                        <span className={`rounded px-1.5 py-0.5 ${STATUS_STYLES[tip.status]}`}>
+
+                        {/* Status badge */}
+                        <span
+                          className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 ${STATUS_STYLES[tip.status]}`}
+                        >
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${STATUS_DOT[tip.status]}`}
+                          />
                           {tip.status}
                         </span>
-                        {tip.location && <span className="text-muted">📍 {tip.location}</span>}
+
+                        {tip.location && (
+                          <span className="text-muted">📍 {tip.location}</span>
+                        )}
                         <span className="text-muted">{relativeTime(tip.created_at)}</span>
                       </div>
                     </div>
@@ -174,7 +224,7 @@ export function ModerationQueue({ onQueueUpdated }: ModerationQueueProps) {
                       <button
                         onClick={() => handleStatusChange(tip.id, "approved")}
                         disabled={isProcessing}
-                        className="cursor-pointer rounded bg-green-950 border border-green-700 px-3 py-1 font-mono text-xs font-bold text-green-400 transition-colors hover:bg-green-900 disabled:opacity-50"
+                        className="chamfer cursor-pointer border border-green/60 bg-green-dim px-3 py-1 font-mono text-xs font-bold text-green transition-all hover:bg-green/20 active:scale-95 disabled:opacity-50"
                       >
                         {isProcessing ? "..." : "✓ Approve"}
                       </button>
@@ -183,7 +233,7 @@ export function ModerationQueue({ onQueueUpdated }: ModerationQueueProps) {
                       <button
                         onClick={() => handleStatusChange(tip.id, "rejected")}
                         disabled={isProcessing}
-                        className="cursor-pointer rounded bg-red-950 border border-red-800 px-3 py-1 font-mono text-xs font-bold text-red-400 transition-colors hover:bg-red-900 disabled:opacity-50"
+                        className="chamfer cursor-pointer border border-red-dark/60 bg-red-dim px-3 py-1 font-mono text-xs font-bold text-red-light transition-all hover:bg-red/20 active:scale-95 disabled:opacity-50"
                       >
                         {isProcessing ? "..." : "✕ Reject"}
                       </button>
@@ -192,15 +242,15 @@ export function ModerationQueue({ onQueueUpdated }: ModerationQueueProps) {
                 </div>
 
                 {/* Content */}
-                <p className="mb-3 text-sm leading-relaxed text-secondary border-t border-border/50 pt-2">
+                <p className="mb-3 border-t border-border/50 pt-2.5 text-sm leading-relaxed text-secondary">
                   {tip.content}
                 </p>
 
                 {/* AI Moderation Verdict Box */}
-                <div className="rounded border border-border bg-background/60 p-3 font-mono text-xs">
+                <div className="rounded-lg border border-border bg-surface/80 p-3 font-mono text-xs">
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[11px] font-bold text-muted flex items-center gap-1.5">
-                      🤖 AI MODERATION VERDICT
+                    <span className="flex items-center gap-1.5 text-[10px] font-bold tracking-wider text-muted">
+                      <span className="text-purple">🤖</span> AI MODERATION VERDICT
                     </span>
 
                     {/* Flags */}
@@ -208,23 +258,23 @@ export function ModerationQueue({ onQueueUpdated }: ModerationQueueProps) {
                       {moderation ? (
                         <>
                           {moderation.duplicate && (
-                            <span className="rounded bg-red-950 border border-red-700 px-1.5 py-0.5 text-red-400 font-bold">
+                            <span className="rounded border border-red-dark/60 bg-red-dim px-1.5 py-0.5 font-bold text-red-light">
                               ⚠️ DUPLICATE
                             </span>
                           )}
                           {moderation.conflict && (
-                            <span className="rounded bg-amber-950 border border-amber-600 px-1.5 py-0.5 text-amber-300 font-bold">
+                            <span className="rounded border border-purple-dark/60 bg-purple-dim px-1.5 py-0.5 font-bold text-purple-light">
                               ⚡ CONFLICT
                             </span>
                           )}
                           {!moderation.duplicate && !moderation.conflict && (
-                            <span className="rounded bg-green-950/60 border border-green-800 px-1.5 py-0.5 text-green-400">
+                            <span className="rounded border border-green/40 bg-green-dim px-1.5 py-0.5 text-green">
                               ✓ CLEAR
                             </span>
                           )}
                         </>
                       ) : (
-                        <span className="rounded bg-zinc-900 border border-zinc-700 px-1.5 py-0.5 text-zinc-400">
+                        <span className="rounded border border-border bg-surface-2 px-1.5 py-0.5 text-muted">
                           NOT ANALYSED
                         </span>
                       )}
@@ -233,21 +283,27 @@ export function ModerationQueue({ onQueueUpdated }: ModerationQueueProps) {
 
                   {/* Similarity Score bar */}
                   {moderation && (
-                    <div className="mb-2">
+                    <div className="mb-2.5">
                       <div className="mb-1 flex justify-between text-[10px] text-muted">
                         <span>Similarity Score</span>
-                        <span className={scorePercent > 70 ? "text-red-400 font-bold" : "text-amber"}>
+                        <span
+                          className={
+                            scorePercent > 70
+                              ? "font-bold text-red-light"
+                              : "text-purple-light"
+                          }
+                        >
                           {scorePercent}%
                         </span>
                       </div>
-                      <div className="h-1.5 w-full rounded-full bg-zinc-800 overflow-hidden">
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-2">
                         <div
                           className={`h-full transition-all ${
                             scorePercent > 70
-                              ? "bg-red-500"
+                              ? "bg-red"
                               : scorePercent > 40
-                              ? "bg-amber"
-                              : "bg-green-500"
+                              ? "bg-purple"
+                              : "bg-cyan"
                           }`}
                           style={{ width: `${Math.min(100, Math.max(5, scorePercent))}%` }}
                         />
@@ -256,9 +312,10 @@ export function ModerationQueue({ onQueueUpdated }: ModerationQueueProps) {
                   )}
 
                   {/* Reason Text */}
-                  <p className="text-[11px] leading-relaxed text-zinc-300">
+                  <p className="text-[11px] leading-relaxed text-secondary">
                     <span className="text-muted">Reason: </span>
-                    {moderation?.reason || "First tip in category or no previous tip to compare against."}
+                    {moderation?.reason ||
+                      "First tip in category or no previous tip to compare against."}
                   </p>
                 </div>
               </div>

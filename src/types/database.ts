@@ -13,6 +13,8 @@ export type TipStatus = "pending" | "approved" | "rejected";
 
 export type Role = "fresher" | "senior" | "moderator";
 
+export type MediaType = "image" | "video";
+
 export type Database = {
   public: {
     Tables: {
@@ -47,6 +49,9 @@ export type Database = {
           submitted_by: string | null;
           status: TipStatus;
           created_at: string;
+          media_url: string | null;
+          media_type: MediaType | null;
+          vote_score: number;
         };
         Insert: {
           id?: string;
@@ -57,6 +62,9 @@ export type Database = {
           submitted_by?: string | null;
           status?: TipStatus;
           created_at?: string;
+          media_url?: string | null;
+          media_type?: MediaType | null;
+          vote_score?: number;
         };
         Update: {
           id?: string;
@@ -67,6 +75,9 @@ export type Database = {
           submitted_by?: string | null;
           status?: TipStatus;
           created_at?: string;
+          media_url?: string | null;
+          media_type?: MediaType | null;
+          vote_score?: number;
         };
         Relationships: [];
       };
@@ -100,6 +111,30 @@ export type Database = {
         };
         Relationships: [];
       };
+      votes: {
+        Row: {
+          id: string;
+          tip_id: string;
+          voter_key: string;
+          value: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          tip_id: string;
+          voter_key: string;
+          value: number;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          tip_id?: string;
+          voter_key?: string;
+          value?: number;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: Record<string, never>;
@@ -112,3 +147,4 @@ export type Database = {
 export type Profile = Database["public"]["Tables"]["profiles"]["Row"];
 export type Tip = Database["public"]["Tables"]["tips"]["Row"];
 export type Moderation = Database["public"]["Tables"]["moderation"]["Row"];
+export type Vote = Database["public"]["Tables"]["votes"]["Row"];

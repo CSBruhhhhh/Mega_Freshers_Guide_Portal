@@ -1,12 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import type { Category, Role, Tip } from "@/types/database";
+import { useEffect, useMemo, useState } from "react";
+import { CATEGORIES, type Category, type Role, type Tip } from "@/types/database";
 import { Header } from "@/components/header";
 import { CategoryFilter } from "@/components/category-filter";
+import { SearchBar } from "@/components/search-bar";
 import { TipFeed } from "@/components/tip-feed";
 import { TipForm } from "@/components/tip-form";
+import { StatsBar } from "@/components/stats-bar";
 import { ModerationQueue } from "@/components/moderation-queue";
+import { Particles } from "@/components/particles";
+import { TipModal } from "@/components/tip-modal";
+import { ToastProvider } from "@/components/toast";
+import { CampusMap } from "@/components/campus-map";
 
 type FeedResult = {
   key: string;
@@ -14,40 +20,38 @@ type FeedResult = {
   error: string | null;
 };
 
-export default function Home() {
-  // ── State ──
+const EMPTY_COUNTS = Object.fromEntries(
+  CATEGORIES.map((c) => [c, 0]),
+) as Record<Category, number>;
+
+function Portal() {
   const [role, setRole] = useState<Role>("fresher");
+  const [viewMode, setViewMode] = useState<"feed" | "map">("feed");
   const [activeCategory, setActiveCategory] = useState<Category | null>(null);
-  const [reloadCount, setReloadCount] = useState(0);
-  const [result, setResult] = useState<FeedResult | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
   const [approvedOnly, setApprovedOnly] = useState(false);
   const [moderatorTab, setModeratorTab] = useState<"queue" | "feed">("queue");
+  const [reloadCount, setReloadCount] = useState(0);
+  const [result, setResult] = useState<FeedResult | null>(null);
+  const [openTip, setOpenTip] = useState<Tip | null>(null);
 
-  // Identifies the fetch the UI currently wants.
-  const requestKey = `${activeCategory ?? "all"}#${approvedOnly ? "approved" : "all"}#${reloadCount}`;
+  // Everything is fetched once and filtered on the client, so switching
+  // category or typing a search query is instant (and animated) instead of round-tripping the API.
+  const requestKey = `${role}#${reloadCount}`;
 
-  // ── Data fetching for public feed ──
   useEffect(() => {
     let cancelled = false;
 
     (async () => {
       try {
-        const params = new URLSearchParams();
-        if (activeCategory) params.set("category", activeCategory);
-        if (approvedOnly) params.set("status", "approved");
-
-        const res = await fetch(`/api/tips?${params.toString()}`);
+        const res = await fetch("/api/tips");
         const data = await res.json();
         if (cancelled) return;
 
         setResult(
           res.ok
             ? { key: requestKey, tips: data.tips, error: null }
-            : {
-                key: requestKey,
-                tips: [],
-                error: data.error || `HTTP ${res.status}`,
-              },
+            : { key: requestKey, tips: [], error: data.error || `HTTP ${res.status}` },
         );
       } catch (err) {
         if (cancelled) return;
@@ -63,101 +67,265 @@ export default function Home() {
     return () => {
       cancelled = true;
     };
-  }, [activeCategory, approvedOnly, requestKey]);
+  }, [requestKey]);
 
   const loading = result?.key !== requestKey;
-  const tips = loading ? [] : result.tips;
   const error = loading ? null : result.error;
+
+  // Memoised so the derived lists below don't recompute on every render.
+  const allTips = useMemo(
+    () => (loading ? [] : result.tips),
+    [loading, result],
+  );
+
+  const counts = useMemo(() => {
+    const next = { ...EMPTY_COUNTS };
+    for (const tip of allTips) next[tip.category] += 1;
+    return next;
+  }, [allTips]);
+
+  const visibleTips = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return allTips.filter((t) => {
+      const matchesCategory = !activeCategory || t.category === activeCategory;
+      const matchesStatus = !approvedOnly || t.status === "approved";
+      const matchesSearch =
+        !q ||
+        t.title.toLowerCase().includes(q) ||
+        t.content.toLowerCase().includes(q) ||
+        (t.location && t.location.toLowerCase().includes(q)) ||
+        t.category.toLowerCase().includes(q);
+
+      return matchesCategory && matchesStatus && matchesSearch;
+    });
+  }, [allTips, activeCategory, approvedOnly, searchQuery]);
 
   const canSubmit = role === "senior" || role === "moderator";
   const isModerator = role === "moderator";
+  const showQueue = isModerator && moderatorTab === "queue";
 
   return (
     <>
       <Header currentRole={role} onRoleChange={setRole} />
 
-      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-5 px-4 py-5">
-        {/* Moderator Mode Banner & Sub-nav */}
-        {isModerator ? (
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
-            <div className="flex items-center gap-2">
-              <span className="font-mono text-xs font-bold text-amber">
-                🛡️ MODERATOR CONTROL:
-              </span>
-              <div className="flex gap-1 rounded-md border border-border bg-card p-1">
-                <button
-                  onClick={() => setModeratorTab("queue")}
-                  className={`cursor-pointer rounded px-3 py-1 font-mono text-xs transition-colors ${
-                    moderatorTab === "queue"
-                      ? "bg-amber text-black font-bold"
-                      : "text-muted hover:text-foreground"
-                  }`}
-                >
-                  AI Review Queue
-                </button>
-                <button
-                  onClick={() => setModeratorTab("feed")}
-                  className={`cursor-pointer rounded px-3 py-1 font-mono text-xs transition-colors ${
-                    moderatorTab === "feed"
-                      ? "bg-amber text-black font-bold"
-                      : "text-muted hover:text-foreground"
-                  }`}
-                >
-                  Campus Feed
-                </button>
-              </div>
-            </div>
+      {/* Fixed ambient layers */}
+      <Particles />
+      <div aria-hidden className="dot-grid pointer-events-none fixed inset-0 -z-10" />
 
-            <p className="font-mono text-[11px] text-muted">
-              Review AI-flagged duplicates &amp; conflicts
+      {/* Main container with clean breathing room */}
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:py-8">
+        {/* ── Compact Hero & View Mode Switcher ── */}
+        <section className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+          <div>
+            <p className="mb-1.5 font-mono text-[10px] uppercase tracking-[0.25em] text-muted">
+              <span className="text-purple">◆</span> Crowdsourced · unofficial · honest
+            </p>
+            <h2 className="max-w-2xl text-2xl font-black leading-tight tracking-tight sm:text-3xl lg:text-4xl">
+              The campus intel{" "}
+              <span className="gradient-text">orientation never gave you</span>.
+            </h2>
+            <p className="mt-2 max-w-xl text-xs leading-relaxed text-secondary sm:text-sm">
+              Real tips from seniors — late-night food spots, hostel block realities, shortcut routes, and club reviews.
             </p>
           </div>
-        ) : (
-          /* Category filter bar for normal browsing */
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <CategoryFilter
-              activeCategory={activeCategory}
-              onCategoryChange={setActiveCategory}
-            />
 
-            {/* Verified Only Toggle */}
-            <label className="flex cursor-pointer items-center gap-1.5 font-mono text-[11px] text-muted hover:text-foreground">
-              <input
-                type="checkbox"
-                checked={approvedOnly}
-                onChange={(e) => setApprovedOnly(e.target.checked)}
-                className="h-3 w-3 rounded border-border accent-amber"
-              />
-              Verified Only
-            </label>
+          {/* View Mode Toggle (Feed vs Interactive Map) */}
+          <div className="flex shrink-0 items-center gap-1 rounded-xl border border-border bg-surface/80 p-1 backdrop-blur-md">
+            <button
+              onClick={() => setViewMode("feed")}
+              className={`chamfer cursor-pointer px-3.5 py-1.5 font-mono text-xs font-bold transition-all active:scale-95 ${
+                viewMode === "feed"
+                  ? "bg-purple text-black shadow-[0_0_15px_rgba(177,74,255,0.4)]"
+                  : "text-muted hover:text-foreground"
+              }`}
+            >
+              📋 Tips Feed
+            </button>
+            <button
+              onClick={() => setViewMode("map")}
+              className={`chamfer cursor-pointer px-3.5 py-1.5 font-mono text-xs font-bold transition-all active:scale-95 ${
+                viewMode === "map"
+                  ? "bg-cyan text-black shadow-[0_0_15px_rgba(34,211,238,0.4)]"
+                  : "text-muted hover:text-foreground"
+              }`}
+            >
+              🗺️ Campus Map
+            </button>
           </div>
-        )}
+        </section>
 
-        {/* Main Display: Moderator Queue vs Standard Feed */}
-        {isModerator && moderatorTab === "queue" ? (
-          <ModerationQueue onQueueUpdated={() => setReloadCount((n) => n + 1)} />
+        {/* ── Stats Bar ── */}
+        <div className="mb-6">
+          <StatsBar tips={allTips} counts={counts} />
+        </div>
+
+        {/* ── Mode 1: Interactive Campus Map ── */}
+        {viewMode === "map" ? (
+          <div className="animate-fade-up">
+            <CampusMap />
+          </div>
         ) : (
-          <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
-            {/* Tip feed */}
-            <div className={canSubmit ? "flex-1 lg:order-1" : "w-full"}>
-              <TipFeed tips={tips} loading={loading} error={error} />
-            </div>
-
-            {/* Submission form */}
-            {canSubmit && (
-              <div className="w-full shrink-0 lg:order-2 lg:w-80">
-                <TipForm onSubmitted={() => setReloadCount((n) => n + 1)} />
+          /* ── Mode 2: Standard Tips Feed & Moderator View ── */
+          <>
+            {/* Moderator sub-nav */}
+            {isModerator && (
+              <div className="animate-fade-up mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-red-light">
+                    🛡 Moderator control
+                  </span>
+                  <div className="flex gap-1 rounded-lg border border-border bg-surface/70 p-1">
+                    {(["queue", "feed"] as const).map((tab) => (
+                      <button
+                        key={tab}
+                        onClick={() => setModeratorTab(tab)}
+                        className={`chamfer cursor-pointer px-3 py-1 font-mono text-[11px] transition-all active:scale-95 ${
+                          moderatorTab === tab
+                            ? "bg-red/15 font-bold text-red-light shadow-[0_0_18px_-6px_var(--red)]"
+                            : "text-muted hover:text-foreground"
+                        }`}
+                      >
+                        {tab === "queue" ? "AI Review Queue" : "Campus Feed"}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <p className="font-mono text-[10px] text-muted">
+                  Review AI-flagged duplicates &amp; conflicts
+                </p>
               </div>
             )}
-          </div>
-        )}
 
-        {/* Footer */}
-        <footer className="border-t border-border py-4 text-center font-mono text-[10px] text-muted">
-          MEGA FRESHERS&apos; GUIDE — built by seniors, for freshers ·
-          crowdsourced campus intel
-        </footer>
+            {showQueue ? (
+              <ModerationQueue onQueueUpdated={() => setReloadCount((n) => n + 1)} />
+            ) : (
+              <div className="grid gap-6 lg:grid-cols-[1fr_320px] lg:items-start">
+                {/* Feed column */}
+                <div className="min-w-0 space-y-4">
+                  {/* Search & Category Filter Section */}
+                  <div className="space-y-3 rounded-xl border border-border/60 bg-surface/40 p-3.5 backdrop-blur-md">
+                    <SearchBar
+                      value={searchQuery}
+                      onChange={setSearchQuery}
+                      resultCount={visibleTips.length}
+                      totalCount={allTips.length}
+                    />
+
+                    <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1 border-t border-border/40">
+                      <CategoryFilter
+                        activeCategory={activeCategory}
+                        onCategoryChange={setActiveCategory}
+                        counts={counts}
+                        total={allTips.length}
+                      />
+
+                      <button
+                        onClick={() => setApprovedOnly((v) => !v)}
+                        className={`chamfer cursor-pointer border px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider transition-all active:scale-95 ${
+                          approvedOnly
+                            ? "border-green/50 bg-green/15 text-green"
+                            : "border-border bg-surface/60 text-muted hover:border-border-bright hover:text-foreground"
+                        }`}
+                      >
+                        {approvedOnly ? "✓ Verified only" : "Verified only"}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Feed Header */}
+                  <div className="flex items-center justify-between px-1">
+                    <p className="font-mono text-[10px] uppercase tracking-widest text-muted">
+                      {loading
+                        ? "Loading…"
+                        : `${visibleTips.length} tip${visibleTips.length === 1 ? "" : "s"}${
+                            searchQuery ? ` matching "${searchQuery}"` : ""
+                          }${activeCategory ? ` in ${activeCategory}` : ""}`}
+                    </p>
+
+                    {searchQuery && (
+                      <button
+                        onClick={() => setSearchQuery("")}
+                        className="font-mono text-[10px] text-purple-light hover:underline"
+                      >
+                        Clear search
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Tips Feed */}
+                  <TipFeed
+                    tips={visibleTips}
+                    loading={loading}
+                    error={error}
+                    onOpen={setOpenTip}
+                  />
+                </div>
+
+                {/* Sidebar */}
+                <aside className="space-y-4 lg:sticky lg:top-32">
+                  {canSubmit ? (
+                    <TipForm onSubmitted={() => setReloadCount((n) => n + 1)} />
+                  ) : (
+                    <div className="panel hud relative p-5">
+                      <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-purple-light">
+                        Got intel of your own?
+                      </p>
+                      <p className="mt-2 text-sm leading-relaxed text-secondary">
+                        Switch your role to{" "}
+                        <span className="font-mono text-purple-light">Senior</span> in
+                        the top right to submit a tip. Everything you post gets
+                        AI-screened, then reviewed by a moderator.
+                      </p>
+                    </div>
+                  )}
+
+                  <div className="panel p-5">
+                    <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-blue-light">
+                      How moderation works
+                    </p>
+                    <ol className="mt-3 space-y-2.5 text-[13px] leading-relaxed text-secondary">
+                      {[
+                        "You submit a tip with optional photo/video.",
+                        "AI compares it to existing tips in that category.",
+                        "It flags near-duplicates and contradictions.",
+                        "A moderator approves or rejects it.",
+                      ].map((step, i) => (
+                        <li key={i} className="flex gap-2.5">
+                          <span className="mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full bg-surface-3 font-mono text-[9px] text-purple-light">
+                            {i + 1}
+                          </span>
+                          {step}
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                </aside>
+              </div>
+            )}
+          </>
+        )}
       </main>
+
+      {/* Tip Detail Lightbox Modal */}
+      <TipModal tip={openTip} onClose={() => setOpenTip(null)} />
+
+      <footer className="mt-10 border-t border-border">
+        <div className="spectrum-bg h-px w-full opacity-50" />
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-5 font-mono text-[10px] text-muted">
+          <span>MEGA FRESHERS&apos; GUIDE — built by seniors, for freshers</span>
+          <span className="text-muted/70">
+            crowdsourced campus intel · not affiliated with VIT administration
+          </span>
+        </div>
+      </footer>
     </>
+  );
+}
+
+export default function Home() {
+  return (
+    <ToastProvider>
+      <Portal />
+    </ToastProvider>
   );
 }

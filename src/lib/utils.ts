@@ -10,11 +10,32 @@ export const CATEGORY_EMOJI: Record<Category, string> = {
   general: "💡",
 };
 
-/** Status → badge color class mapping */
+/**
+ * Per-category accent, sampled across the purple→blue→red range so each
+ * category is identifiable at a glance without a legend.
+ * `text`/`border`/`glow` are raw CSS values — used in inline styles so the
+ * colour can drive gradients and box-shadows, which utility classes can't.
+ */
+export const CATEGORY_COLOR: Record<Category, string> = {
+  food: "#ff3b5c", // red — start of the spectrum
+  clubs: "#ff4fd8", // pink
+  hostel: "#b14aff", // purple
+  general: "#7c5cff", // indigo
+  academics: "#2f7bff", // blue
+  transport: "#22d3ee", // cyan — end of the spectrum
+};
+
+/** Status → badge classes */
 export const STATUS_STYLES: Record<TipStatus, string> = {
-  pending: "bg-amber-dim text-amber-light",
-  approved: "bg-green-950 text-green-400",
-  rejected: "bg-red-950 text-red-400",
+  pending: "bg-purple-dim/60 text-purple-light border-purple-dark/60",
+  approved: "bg-green-dim text-green border-green/40",
+  rejected: "bg-red-dim text-red-light border-red-dark/60",
+};
+
+export const STATUS_DOT: Record<TipStatus, string> = {
+  pending: "bg-purple-light",
+  approved: "bg-green",
+  rejected: "bg-red",
 };
 
 /** Relative time formatting without external deps */
@@ -24,7 +45,6 @@ export function relativeTime(dateStr: string): string {
   const diff = now - then;
   const seconds = Math.floor(diff / 1000);
 
-  if (seconds < 0) return "just now";
   if (seconds < 60) return "just now";
 
   const minutes = Math.floor(seconds / 60);
@@ -43,4 +63,10 @@ export function relativeTime(dateStr: string): string {
 /** Capitalize first letter */
 export function capitalize(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/** Rough read time, shown as extra metadata on each tip. */
+export function readTime(content: string): string {
+  const words = content.trim().split(/\s+/).length;
+  return `${Math.max(1, Math.round(words / 200))} min read`;
 }

@@ -10,7 +10,13 @@ A crowdsourced platform where VIT seniors submit informal campus tips that offic
 - **Frontend**: Next.js 16 (App Router, TypeScript, Tailwind CSS, `src/` dir, `@/*` → `./src/*`)
 - **Database**: Supabase (PostgreSQL)
 - **AI Moderation**: LLM API call (provider TBD — likely Gemini or Claude)
-- **Aesthetic**: Black + amber, dense information layout, monospace metadata
+- **Aesthetic**: **Black + purple + blue + red** (amber is RETIRED as of 2026-09-14 — user
+  changed the palette; do not reintroduce amber anywhere). Dense, information-rich,
+  monospace metadata, animation- and interaction-heavy. Visual reference: the VIT fest
+  sites `devjams.dscvit.com` and `gravitas.vit.ac.in` — kinetic background marquee,
+  glass panels with bevel highlights, chamfered "cyber" buttons, HUD corner brackets,
+  staggered entry animations, glow-on-hover.
+  Palette tokens live in `src/app/globals.css`; use `purple`/`blue`/`red` utilities.
 
 ## Coordination Rules
 1. **TASKS.md is the shared task board.** Read it before starting work. Claim tasks, check them off, add new ones.
@@ -18,13 +24,18 @@ A crowdsourced platform where VIT seniors submit informal campus tips that offic
 3. **Don't touch the other tool's lanes without flagging it.** If you need to modify something owned by the other, add a note in TASKS.md first.
 4. **Schema source of truth**: Whichever SQL actually runs in the Supabase dashboard is canonical. If you wrote it, great. If the other tool's version ran, defer to it.
 
-## Ownership Lanes (Milestone 1)
+## Ownership Lanes
+> **Updated 2026-09-14** — the user moved the frontend lane to Claude Code for the
+> palette/animation overhaul. Antigravity: do not restyle components right now, you'll
+> collide. Check `git log` and this table before claiming UI work.
+
 | Lane | Owner |
 |------|-------|
 | Next.js scaffold, Supabase client, CRUD | Claude Code |
-| UI (Milestone 2+), Google API integrations | Antigravity |
+| Backend / AI moderation pipeline | Claude Code |
+| **Frontend + design system (overhaul in progress)** | **Claude Code** |
 | Docs, task board, coordination files | Antigravity |
-| AI moderation logic | TBD (Milestone 3) |
+| Google API integrations | Antigravity |
 
 ## Code Style
 - TypeScript strict mode

@@ -1,13 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabase } from "@/lib/supabase";
-import { CATEGORIES, type Category } from "@/types/database";
+import { moderateTip } from "@/lib/moderation";
+import { CATEGORIES, type Category, type TipStatus } from "@/types/database";
+
+const STATUSES: readonly TipStatus[] = ["pending", "approved", "rejected"];
 
 function isCategory(value: string): value is Category {
   return (CATEGORIES as readonly string[]).includes(value);
 }
 
+function isStatus(value: string): value is TipStatus {
+  return (STATUSES as readonly string[]).includes(value);
+}
+
 // GET /api/tips            -> list all tips, newest first
-// GET /api/tips?category=X -> list tips filtered by category
+// GET /api/tips?category=X -> filter by category
+// GET /api/tips?status=X   -> filter by moderation status (pending/approved/rejected)
 export async function GET(request: NextRequest) {
   let supabase;
   try {
@@ -17,6 +25,7 @@ export async function GET(request: NextRequest) {
   }
 
   const category = request.nextUrl.searchParams.get("category");
+  const status = request.nextUrl.searchParams.get("status");
 
   let query = supabase
     .from("tips")
@@ -30,6 +39,13 @@ export async function GET(request: NextRequest) {
     query = query.eq("category", category);
   }
 
+  if (status) {
+    if (!isStatus(status)) {
+      return NextResponse.json({ error: `Invalid status: ${status}` }, { status: 400 });
+    }
+    query = query.eq("status", status);
+  }
+
   const { data, error } = await query;
 
   if (error) {
@@ -39,8 +55,9 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({ tips: data });
 }
 
-// POST /api/tips -> create a tip
+// POST /api/tips -> create a tip, then run AI moderation on it
 // body: { title, content, category, location?, submitted_by? }
+// returns: { tip, moderation, moderation_error? }
 export async function POST(request: NextRequest) {
   let supabase;
   try {
@@ -58,13 +75,21 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { title, content, category, location, submitted_by } = body;
+  const { title, content, category, location, submitted_by, media_url, media_type } =
+    body;
 
   if (!isCategory(category)) {
     return NextResponse.json({ error: `Invalid category: ${category}` }, { status: 400 });
   }
 
-  const { data, error } = await supabase
+  if (media_type && media_type !== "image" && media_type !== "video") {
+    return NextResponse.json(
+      { error: `Invalid media_type: ${media_type}` },
+      { status: 400 },
+    );
+  }
+
+  const { data: tip, error } = await supabase
     .from("tips")
     .insert({
       title,
@@ -72,6 +97,8 @@ export async function POST(request: NextRequest) {
       category,
       location: location ?? null,
       submitted_by: submitted_by ?? null,
+      media_url: media_url ?? null,
+      media_type: media_url ? (media_type ?? "image") : null,
     })
     .select()
     .single();
@@ -80,5 +107,36 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  return NextResponse.json({ tip: data }, { status: 201 });
+  // ── AI moderation ──
+  // Deliberately best-effort: the tip is already saved, so a Gemini outage,
+  // an exhausted free-tier quota, or a missing key must not fail the request.
+  // The tip just stays "pending" with no moderation row for a human to handle.
+  let moderation = null;
+  let moderationError: string | undefined;
+
+  try {
+    const { data: existing } = await supabase
+      .from("tips")
+      .select("id, title, content, location")
+      .eq("category", category)
+      .neq("id", tip.id)
+      .order("created_at", { ascending: false })
+      .limit(25);
+
+    const verdict = await moderateTip(tip, existing ?? []);
+
+    const { data: saved, error: moderationInsertError } = await supabase
+      .from("moderation")
+      .insert({ tip_id: tip.id, ...verdict })
+      .select()
+      .single();
+
+    if (moderationInsertError) throw new Error(moderationInsertError.message);
+    moderation = saved;
+  } catch (err) {
+    moderationError = (err as Error).message;
+    console.warn(`[moderation] skipped for tip ${tip.id}: ${moderationError}`);
+  }
+
+  return NextResponse.json({ tip, moderation, moderation_error: moderationError }, { status: 201 });
 }

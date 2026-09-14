@@ -84,6 +84,50 @@ PATCH /api/tips/:id  { status }        -> { tip }   200 / 400 / 404
 
 ---
 
+## Milestone 5 — Campus Map *(in progress)*
+
+### ⚠️ Accuracy problem found 2026-09-14 — read before touching map content
+`src/types/map.ts` landmark text was AI-written and **contains fabrications**.
+Verified example: the PRP entry said "far east wing… Architecture, Bio". The
+official VIT page (vit.ac.in/about/infrastructure/prp-block) says PRP is
+**between SJT and Gandhi Block**, G+7, opened Feb 2023, split PRP Block-1 /
+Block-2, housing SCOPE, SAS, SENSE, SBST, CNBT, VAIAL, SELECT, CEE, 60+
+classrooms. Architecture is not in it.
+
+**Rule: do not write campus facts from model knowledge.** Either cite an
+official VIT page, use OSM data, or leave it to crowdsourced tips. Entries
+carry `verified?: boolean` — false renders as "UNVERIFIED STARTER NOTE", and
+only a human who has been on campus may set it true.
+
+### Real geometry — **Claude Code** ✅
+- [x] Pulled VIT Vellore footprints from OpenStreetMap via Overpass
+- [x] Projected to a 1000x700 SVG viewBox → `src/lib/campus-geometry.json`
+- [x] 53 **named** buildings with real names + floor counts, 316 background shapes
+- [x] Classified into kinds: academic / hostel / food / sport / transit / service
+
+**Data contract** (`src/lib/campus-geometry.json`):
+```
+{ viewBox: "0 0 1000 700",
+  features:  [{ id, name, kind, levels, osmId, points }],   // points = "x,y x,y …"
+  background:[ "x,y x,y …" ] }                              // unnamed footprints
+```
+Render each `feature` as its own `<polygon>`; click → `onSelectRegion(feature.id)`.
+**Licensing: OSM is ODbL — the map must display "© OpenStreetMap contributors".**
+
+### Rendering — **Antigravity**
+- [ ] Replace the 694x503 raster (`public/vit-campus-map.png`) with this SVG —
+      the raster is why resolution looks bad at 2.2x zoom; it has no more pixels
+- [ ] Per-building hover/selected states, pan + zoom on the vector
+- [ ] Keep the existing category filter + legend
+- [ ] Add the required OSM attribution line
+
+### Info panel — **Claude Code**
+- [x] Provenance labelling (verified vs AI starter note)
+- [x] Crowdsourced tips for the selected zone surfaced in the modal
+- [ ] Per-block detail sourced from official VIT pages, not model memory
+
+---
+
 ## Milestone 4 — Polish & Deploy *(not started)*
 - [ ] Responsive design refinements
 - [ ] Error handling edge cases

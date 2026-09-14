@@ -1,39 +1,89 @@
 @import "tailwindcss";
 
+/* ============================================================
+   PALETTE — black base, purple primary, blue secondary, red accent
+   ============================================================ */
 :root {
-  --background: #09090b;
-  --foreground: #e4e4e7;
-  --card: #18181b;
-  --card-hover: #1f1f23;
-  --border: #27272a;
-  --border-focus: #f59e0b;
-  --amber: #f59e0b;
-  --amber-light: #fbbf24;
-  --amber-dark: #d97706;
-  --amber-dim: #78350f;
-  --text-muted: #71717a;
-  --text-secondary: #a1a1aa;
-  --success: #22c55e;
-  --danger: #ef4444;
-  --warning: #f59e0b;
+  /* Near-pure black, like DevJams — lets saturated accents scream. */
+  --background: #050507;
+  --surface: #0e0d14;
+  --surface-2: #15131d;
+  --surface-3: #1e1b29;
+  --border: #272234;
+  --border-bright: #423a5c;
+
+  /* Vivid, high-saturation accents (DevJams energy) rather than muted tones. */
+  --purple: #b14aff;
+  --purple-light: #d08bff;
+  --purple-dark: #7c1fd4;
+  --purple-dim: #2b0a4d;
+
+  --blue: #2f7bff;
+  --blue-light: #6aa5ff;
+  --blue-dark: #1547c4;
+  --blue-dim: #0d1f4d;
+
+  --cyan: #22d3ee;
+  --cyan-light: #67e8f9;
+
+  --red: #ff3b5c;
+  --red-light: #ff7a91;
+  --red-dark: #c81e3c;
+  --red-dim: #45060f;
+
+  --pink: #ff4fd8;
+
+  --green: #2bd96b;
+  --green-dim: #042d16;
+
+  --foreground: #f2f0fa;
+  --text-secondary: #aaa3c2;
+  --text-muted: #6e6787;
+
+  /* The signature sweep — used for text, rails, bars and glows. */
+  --spectrum: linear-gradient(
+    100deg,
+    #ff3b5c,
+    #b14aff 32%,
+    #2f7bff 62%,
+    #22d3ee 88%
+  );
 }
 
 @theme inline {
   --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-hover: var(--card-hover);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
   --color-border: var(--border);
-  --color-border-focus: var(--border-focus);
-  --color-amber: var(--amber);
-  --color-amber-light: var(--amber-light);
-  --color-amber-dark: var(--amber-dark);
-  --color-amber-dim: var(--amber-dim);
-  --color-muted: var(--text-muted);
+  --color-border-bright: var(--border-bright);
+
+  --color-purple: var(--purple);
+  --color-purple-light: var(--purple-light);
+  --color-purple-dark: var(--purple-dark);
+  --color-purple-dim: var(--purple-dim);
+
+  --color-blue: var(--blue);
+  --color-blue-light: var(--blue-light);
+  --color-blue-dark: var(--blue-dark);
+  --color-blue-dim: var(--blue-dim);
+
+  --color-cyan: var(--cyan);
+  --color-cyan-light: var(--cyan-light);
+  --color-pink: var(--pink);
+
+  --color-red: var(--red);
+  --color-red-light: var(--red-light);
+  --color-red-dark: var(--red-dark);
+  --color-red-dim: var(--red-dim);
+
+  --color-green: var(--green);
+  --color-green-dim: var(--green-dim);
+
+  --color-foreground: var(--foreground);
   --color-secondary: var(--text-secondary);
-  --color-success: var(--success);
-  --color-danger: var(--danger);
-  --color-warning: var(--warning);
+  --color-muted: var(--text-muted);
+
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
@@ -41,58 +91,365 @@
 body {
   background: var(--background);
   color: var(--foreground);
+  /* Ambient light bleed — spectrum washes across the top of the page. */
+  background-image:
+    radial-gradient(ellipse 60% 45% at 8% -8%, rgba(255, 59, 92, 0.14), transparent),
+    radial-gradient(ellipse 70% 50% at 42% -12%, rgba(177, 74, 255, 0.18), transparent),
+    radial-gradient(ellipse 65% 45% at 88% -6%, rgba(34, 211, 238, 0.13), transparent);
+  background-attachment: fixed;
+}
+
+/* ============================================================
+   KEYFRAMES
+   ============================================================ */
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes gradient-drift {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes glow-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.35);
+  }
+}
+
+@keyframes count-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes grow-bar {
+  from {
+    width: 0;
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(16px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translateX(16px) scale(0.97);
+  }
+}
+
+@keyframes toast-timer {
+  from {
+    width: 100%;
+  }
+  to {
+    width: 0;
+  }
+}
+
+@keyframes marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    /* The strip renders its content twice, so -50% loops seamlessly. */
+    transform: translateX(-50%);
+  }
+}
+
+/* ============================================================
+   ANIMATION UTILITIES
+   ============================================================ */
+.animate-fade-up {
+  animation: fade-up 0.45s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.animate-scale-in {
+  animation: scale-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.animate-count-in {
+  animation: count-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.animate-grow-bar {
+  animation: grow-bar 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.animate-glow-pulse {
+  animation: glow-pulse 2s ease-in-out infinite;
+}
+.animate-toast-in {
+  animation: toast-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.animate-toast-out {
+  animation: toast-out 0.2s ease-in forwards;
+}
+.animate-toast-timer {
+  animation: toast-timer linear forwards;
+}
+
+/* Pointer-tilt surface — paired with useTilt(), which writes the CSS vars. */
+.tilt {
+  transform: perspective(900px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+  transform-style: preserve-3d;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Cursor spotlight that follows the pointer across a card */
+.spotlight::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    340px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    rgba(177, 74, 255, 0.14),
+    transparent 65%
+  );
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+}
+.spotlight:hover::after {
+  opacity: 1;
+}
+
+/* Scroll-reveal: hidden until useReveal() flips it */
+.reveal {
+  opacity: 0;
+  transform: translateY(18px);
+  transition:
+    opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.reveal-in {
+  opacity: 1;
+  transform: none;
+}
+
+/* Spectrum text — the DevJams sweep, drifting continuously */
+.gradient-text {
+  background: var(--spectrum);
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: gradient-drift 7s ease-in-out infinite;
+}
+
+/* Spectrum fill for rails, bars and underlines */
+.spectrum-bg {
+  background: var(--spectrum);
+  background-size: 220% auto;
+  animation: gradient-drift 7s ease-in-out infinite;
+}
+
+/* Card surface with a gradient hairline that lights up on hover */
+.panel {
+  position: relative;
+  background: linear-gradient(180deg, var(--surface) 0%, var(--background) 140%);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  transition:
+    border-color 0.25s ease,
+    transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.25s ease;
+}
+.panel-interactive:hover {
+  border-color: var(--border-bright);
+  transform: translateY(-2px);
+  box-shadow:
+    0 8px 28px -12px rgba(168, 85, 247, 0.4),
+    0 0 0 1px rgba(168, 85, 247, 0.12);
+}
+
+/* ── Kinetic marquee (graVITas-style scrolling strip) ── */
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marquee 30s linear infinite;
+}
+.marquee-fast .marquee-track {
+  animation-duration: 18s;
+}
+.marquee:hover .marquee-track {
+  animation-play-state: paused;
+}
+
+/* Dot-grid ambience, sits behind everything */
+.dot-grid {
+  background-image: radial-gradient(rgba(168, 85, 247, 0.13) 1px, transparent 1px);
+  background-size: 26px 26px;
+  mask-image: radial-gradient(ellipse 90% 60% at 50% 0%, #000 35%, transparent 78%);
+}
+
+/* Chamfered "cyber" corners for primary actions */
+.chamfer {
+  clip-path: polygon(
+    0 0,
+    calc(100% - 9px) 0,
+    100% 9px,
+    100% 100%,
+    9px 100%,
+    0 calc(100% - 9px)
+  );
+}
+
+/* Glass panel with a lit top/left bevel — the specular edge trick */
+.glass {
+  background: rgba(18, 16, 25, 0.66);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--border);
+  border-top-color: rgba(168, 85, 247, 0.32);
+  border-left-color: rgba(59, 130, 246, 0.22);
+  border-radius: 12px;
+}
+
+/* HUD corner brackets — decorative crosshair framing */
+.hud::before,
+.hud::after {
+  content: "";
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  opacity: 0.5;
+  transition: opacity 0.25s ease;
+  pointer-events: none;
+}
+.hud::before {
+  top: 6px;
+  left: 6px;
+  border-top: 1px solid var(--purple);
+  border-left: 1px solid var(--purple);
+}
+.hud::after {
+  bottom: 6px;
+  right: 6px;
+  border-bottom: 1px solid var(--blue);
+  border-right: 1px solid var(--blue);
+}
+.hud:hover::before,
+.hud:hover::after {
+  opacity: 1;
+}
+
+/* Skeleton shimmer for loading states */
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--surface) 25%,
+    var(--surface-3) 50%,
+    var(--surface) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+  border-radius: 6px;
 }
 
 /* ── Scrollbar ── */
 ::-webkit-scrollbar {
-  width: 6px;
+  width: 8px;
+  height: 8px;
 }
 ::-webkit-scrollbar-track {
   background: var(--background);
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--border);
-  border-radius: 3px;
+  background: var(--surface-3);
+  border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--text-muted);
+  background: var(--purple-dark);
 }
 
 /* ── Focus ring ── */
 *:focus-visible {
-  outline: 2px solid var(--amber);
+  outline: 2px solid var(--purple);
   outline-offset: 2px;
 }
 
 /* ── Selection ── */
 ::selection {
-  background: var(--amber-dim);
-  color: var(--amber-light);
+  background: var(--purple-dim);
+  color: var(--purple-light);
 }
 
 /* ── Form inputs ── */
 input,
 textarea,
 select {
-  background: var(--card);
+  background: var(--background);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 8px;
   color: var(--foreground);
-  padding: 8px 12px;
+  padding: 9px 12px;
   font-size: 0.875rem;
-  transition: border-color 0.15s ease;
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    background 0.18s ease;
 }
 input:hover,
 textarea:hover,
 select:hover {
-  border-color: var(--text-muted);
+  border-color: var(--border-bright);
 }
 input:focus,
 textarea:focus,
 select:focus {
-  border-color: var(--amber);
+  border-color: var(--purple);
+  background: var(--surface);
   outline: none;
-  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.15);
+  box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.18);
 }
 input::placeholder,
 textarea::placeholder {
@@ -100,6 +457,79 @@ textarea::placeholder {
 }
 
 select option {
-  background: var(--card);
+  background: var(--surface);
   color: var(--foreground);
+}
+
+/* ── Leaflet campus map ── */
+/* Block labels, styled like the printed campus map rather than Leaflet's
+   default white tooltip bubble. */
+.leaflet-tooltip.campus-label {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  color: #ffffff;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-shadow:
+    0 0 3px #000,
+    0 0 6px #000,
+    0 1px 2px #000;
+  white-space: nowrap;
+}
+.leaflet-tooltip.campus-label::before {
+  display: none; /* kill the tooltip arrow */
+}
+.campus-labels-hidden .leaflet-tooltip.campus-label {
+  display: none;
+}
+/* Shops/stalls only once zoomed in, so they don't collide at campus scale. */
+.campus-minor-hidden .leaflet-tooltip.campus-label-minor {
+  display: none;
+}
+.leaflet-tooltip.campus-label-major {
+  font-size: 10px;
+}
+
+/* Dark-mode the Leaflet chrome so it doesn't glare against the page. */
+.leaflet-container {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  background: #0b1020;
+}
+.leaflet-control-zoom a,
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: var(--surface-2);
+  color: var(--foreground);
+  border-color: var(--border);
+}
+.leaflet-control-zoom a:hover {
+  background: var(--surface-3);
+}
+.leaflet-control-attribution {
+  background: rgba(5, 5, 7, 0.75) !important;
+  color: var(--text-muted) !important;
+  font-size: 9px !important;
+}
+.leaflet-control-attribution a {
+  color: var(--purple-light) !important;
+}
+.leaflet-popup-content {
+  margin: 8px 10px;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+/* Respect users who don't want motion. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
