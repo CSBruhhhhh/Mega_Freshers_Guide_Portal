@@ -106,8 +106,7 @@ All in `.env.local`, gitignored, verified never committed:
   design, protected by RLS
 - `GEMINI_API_KEY` — server-side only
 
-The same three are set in Vercel's project settings. Supabase project ref is
-`rduvpnoerrfgoifsgofl`. The user's Google account for this project is
+The same three are set in Vercel's project settings. The Supabase project ref is in `.env.local`. The user's Google account for this project is
 `chaitanya19hk108@gmail.com` (**not** the address in the session context), and
 they are `head_developer`.
 

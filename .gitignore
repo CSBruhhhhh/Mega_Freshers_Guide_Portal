@@ -40,3 +40,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# VIT's own campus-map artwork - kept locally for reference, not redistributed
+public/vit-campus-map.png
