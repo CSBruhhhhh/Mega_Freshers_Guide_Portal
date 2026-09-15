@@ -15,10 +15,10 @@ interface HeaderProps {
 }
 
 const TICKER = [
-  "CROWDSOURCED CAMPUS INTEL",
-  "THE STUFF ORIENTATION SKIPS",
-  "BY SENIORS · FOR FRESHERS",
-  "VIT VELLORE",
+  "Crowdsourced campus intel",
+  "The stuff orientation skips",
+  "By seniors · for freshers",
+  "VIT Vellore",
 ];
 
 export function Header({
@@ -30,8 +30,9 @@ export function Header({
 }: HeaderProps) {
   return (
     <header className="sticky top-0 z-50">
-      {/* Kinetic ticker strip */}
-      <div className="marquee marquee-fast relative overflow-hidden border-b border-border/80 bg-black/80 py-1 backdrop-blur">
+      {/* Kinetic ticker strip. Hidden on phones, where a sticky header needs
+          every pixel of height it can give back to the content. */}
+      <div className="marquee relative hidden overflow-hidden border-b border-border/60 bg-black/80 py-1 backdrop-blur sm:block">
         <div className="marquee-track">
           {/* Rendered twice so the -50% translate loops seamlessly */}
           {[0, 1].map((copy) => (
@@ -39,10 +40,10 @@ export function Header({
               {TICKER.map((item, i) => (
                 <span
                   key={`${copy}-${i}`}
-                  className="flex items-center whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.2em] text-muted"
+                  className="eyebrow flex items-center whitespace-nowrap text-muted/80"
                 >
                   {item}
-                  <span className="mx-5 text-purple">◆</span>
+                  <span className="mx-6 h-1 w-1 rounded-full bg-purple/70" />
                 </span>
               ))}
             </div>
@@ -51,26 +52,27 @@ export function Header({
       </div>
 
       {/* Main bar */}
-      <div className="border-b border-border bg-background/70 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <div className="flex flex-wrap items-baseline gap-2.5">
+      <div className="border-b border-border/70 bg-background/75 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5 sm:py-3">
+          <div className="flex min-w-0 items-center gap-3">
             <motion.h1
               layoutId="brand-mark"
               transition={{ type: "spring", damping: 26, stiffness: 260 }}
-              className="gradient-text text-lg font-black tracking-tight"
+              className="gradient-text truncate text-base font-black tracking-tight sm:text-lg"
             >
-              MEGA FRESHERS&apos; GUIDE
+              <span className="sm:hidden">MFG</span>
+              <span className="hidden sm:inline">MEGA FRESHERS&apos; GUIDE</span>
             </motion.h1>
 
             {college && (
               <button
                 onClick={onChangeCollege}
                 title="Change campus"
-                className="group flex cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface/70 px-2 py-0.5 font-mono text-[10px] text-secondary transition-colors hover:border-border-bright hover:text-foreground"
+                className="group flex shrink-0 cursor-pointer items-center gap-2 rounded-full border border-border bg-surface/70 py-1 pl-1.5 pr-2.5 text-xs font-medium text-secondary transition-colors hover:border-border-bright hover:text-foreground"
               >
                 <CollegeMark college={college} variant="badge" />
-                {college.name}
-                <span className="text-muted transition-colors group-hover:text-purple-light">
+                <span className="hidden min-[400px]:inline">{college.name}</span>
+                <span className="text-muted transition-transform duration-300 group-hover:rotate-180 group-hover:text-purple-light">
                   ⇄
                 </span>
               </button>
@@ -82,7 +84,7 @@ export function Header({
       </div>
 
       {/* Spectrum hairline under the bar */}
-      <div className="spectrum-bg h-px w-full opacity-70" />
+      <div className="spectrum-bg h-px w-full opacity-60" />
     </header>
   );
 }

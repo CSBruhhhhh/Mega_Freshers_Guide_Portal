@@ -9,11 +9,34 @@ interface AuthorBadgeProps {
   variant?: "inline" | "full";
 }
 
+function Initials({ name, color, size }: { name: string; color: string; size: "sm" | "md" }) {
+  return (
+    <span
+      aria-hidden
+      className={`grid shrink-0 place-items-center rounded-full font-bold ${
+        size === "sm" ? "h-5 w-5 text-[9px]" : "h-9 w-9 text-xs"
+      }`}
+      style={{
+        background: `linear-gradient(135deg, ${color}40, ${color}14)`,
+        color,
+        boxShadow: `inset 0 0 0 1px ${color}40`,
+      }}
+    >
+      {name
+        .split(/\s+/)
+        .map((part) => part[0])
+        .join("")
+        .slice(0, 2)
+        .toUpperCase()}
+    </span>
+  );
+}
+
 export function AuthorBadge({ author, variant = "inline" }: AuthorBadgeProps) {
   if (!author) {
     return (
       <span className="text-muted" title="Posted before authorship was tracked">
-        anonymous
+        Anonymous
       </span>
     );
   }
@@ -22,15 +45,16 @@ export function AuthorBadge({ author, variant = "inline" }: AuthorBadgeProps) {
 
   if (variant === "inline") {
     return (
-      <span className="inline-flex items-center gap-1">
-        <span className="text-secondary">{author.name}</span>
+      <span className="inline-flex min-w-0 items-center gap-2">
+        <Initials name={author.name} color={tier.color} size="sm" />
+        <span className="truncate font-medium text-secondary">{author.name}</span>
         {/* Only badge people who've actually earned it — showing "New here"
             on every post would be noise, and mildly discouraging. */}
         {tier.id !== "new" && (
           <span
             title={`${tier.label} — ${tier.blurb} ${author.karma} karma.`}
-            className="rounded px-1 py-px text-[9px] font-bold uppercase tracking-wider"
-            style={{ color: tier.color, background: `${tier.color}1f` }}
+            className="chip shrink-0"
+            style={{ color: tier.color, background: `${tier.color}1c` }}
           >
             {tier.label}
           </span>
@@ -40,27 +64,23 @@ export function AuthorBadge({ author, variant = "inline" }: AuthorBadgeProps) {
   }
 
   return (
-    <div className="flex items-center gap-2.5 rounded-lg border border-border bg-surface-2/50 px-3 py-2">
-      <span
-        className="grid h-8 w-8 shrink-0 place-items-center rounded-full font-mono text-xs font-bold"
-        style={{ background: `${tier.color}22`, color: tier.color }}
-        aria-hidden
-      >
-        {author.name.slice(0, 2).toUpperCase()}
-      </span>
+    <div className="flex items-center gap-3 rounded-xl border border-border bg-surface-2/50 px-3.5 py-2.5">
+      <Initials name={author.name} color={tier.color} size="md" />
 
-      <div className="min-w-0">
-        <p className="truncate text-[13px] font-semibold leading-tight">
-          {author.name}
-        </p>
-        <p className="mt-0.5 font-mono text-[10px] text-muted">
-          <span style={{ color: tier.color }}>{tier.label}</span>
-          {" · "}
-          {author.approved_count} approved
-          {" · "}
-          {author.karma} karma
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-semibold leading-tight">{author.name}</p>
+        <p className="mt-0.5 text-xs text-muted">
+          {author.approved_count} approved · {author.karma} karma
         </p>
       </div>
+
+      <span
+        className="chip shrink-0"
+        style={{ color: tier.color, background: `${tier.color}1c` }}
+        title={tier.blurb}
+      >
+        {tier.label}
+      </span>
     </div>
   );
 }

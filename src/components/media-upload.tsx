@@ -86,12 +86,12 @@ export function MediaUpload({ value, onChange }: MediaUploadProps) {
           type="button"
           onClick={() => onChange(null)}
           aria-label="Remove attachment"
-          className="absolute right-2 top-2 cursor-pointer rounded-md border border-red/50 bg-black/80 px-2 py-1 font-mono text-[10px] text-red-light backdrop-blur transition-colors hover:bg-red/20"
+          className="btn btn-sm absolute right-2 top-2 border-red/50 bg-black/80 text-red-light backdrop-blur hover:bg-red/20"
         >
           ✕ Remove
         </button>
 
-        <span className="absolute bottom-2 left-2 rounded bg-black/80 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider text-secondary backdrop-blur">
+        <span className="chip absolute bottom-2 left-2 bg-black/80 text-secondary backdrop-blur">
           {value.type === "video" ? "🎬 video" : "📷 photo"} attached
         </span>
       </div>
@@ -110,36 +110,33 @@ export function MediaUpload({ value, onChange }: MediaUploadProps) {
         onDragLeave={() => setDragging(false)}
         onDrop={handleDrop}
         disabled={uploading}
-        className={`flex w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed px-3 py-5 transition-all duration-200 ${
+        className={`group flex w-full cursor-pointer items-center gap-3 rounded-xl border border-dashed px-3.5 py-3 text-left transition-all duration-200 ${
           dragging
             ? "border-purple bg-purple/10"
             : "border-border bg-surface/40 hover:border-border-bright hover:bg-surface/70"
         } ${uploading ? "opacity-60" : ""}`}
       >
-        {uploading ? (
-          <>
-            <div className="flex gap-1">
-              {[0, 1, 2].map((i) => (
-                <span
-                  key={i}
-                  className="h-1.5 w-1.5 animate-glow-pulse rounded-full bg-purple"
-                  style={{ animationDelay: `${i * 150}ms` }}
-                />
-              ))}
-            </div>
-            <span className="font-mono text-[10px] text-muted">Uploading…</span>
-          </>
-        ) : (
-          <>
-            <span className="text-lg">{dragging ? "📥" : "🖼"}</span>
-            <span className="font-mono text-[10px] uppercase tracking-wider text-secondary">
-              {dragging ? "Drop it" : "Add photo or video"}
-            </span>
-            <span className="font-mono text-[9px] text-muted">
-              drag &amp; drop · images {MAX_IMAGE_MB}MB · video {MAX_VIDEO_MB}MB
-            </span>
-          </>
-        )}
+        <span
+          className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg text-base transition-transform duration-200 group-hover:scale-110 ${
+            dragging ? "bg-purple/20" : "bg-surface-3"
+          }`}
+        >
+          {uploading ? (
+            <span className="h-4 w-4 animate-spin rounded-full border-2 border-purple/30 border-t-purple" />
+          ) : dragging ? (
+            "📥"
+          ) : (
+            "🖼"
+          )}
+        </span>
+        <span className="min-w-0">
+          <span className="block text-[13px] font-medium text-secondary group-hover:text-foreground">
+            {uploading ? "Uploading…" : dragging ? "Drop it" : "Add a photo or video"}
+          </span>
+          <span className="block text-2xs text-muted">
+            Drag &amp; drop · images {MAX_IMAGE_MB}MB · video {MAX_VIDEO_MB}MB
+          </span>
+        </span>
       </button>
 
       <input
@@ -155,7 +152,7 @@ export function MediaUpload({ value, onChange }: MediaUploadProps) {
       />
 
       {error && (
-        <p className="mt-1.5 font-mono text-[10px] text-red-light">✕ {error}</p>
+        <p className="mt-1.5 text-xs text-red-light">✕ {error}</p>
       )}
     </div>
   );

@@ -11,100 +11,80 @@ interface CategoryFilterProps {
   total: number;
 }
 
+type Pill = { id: Category | null; label: string; emoji: string; accent: string; count: number };
+
+/**
+ * On phones the pills form ONE horizontally swipeable row instead of wrapping
+ * into three stacked rows, which used to push the first tip below the fold.
+ * The row bleeds to the screen edge (-mx-4 px-4) so it reads as scrollable.
+ */
 export function CategoryFilter({
   activeCategory,
   onCategoryChange,
   counts,
   total,
 }: CategoryFilterProps) {
+  const pills: Pill[] = [
+    { id: null, label: "All", emoji: "✦", accent: "#b14aff", count: total },
+    ...CATEGORIES.map((cat) => ({
+      id: cat,
+      label: capitalize(cat),
+      emoji: CATEGORY_EMOJI[cat],
+      accent: CATEGORY_COLOR[cat],
+      count: counts[cat] ?? 0,
+    })),
+  ];
+
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      {/* "All" button */}
-      <button
-        onClick={() => onCategoryChange(null)}
-        className="group relative cursor-pointer overflow-hidden rounded-lg px-3 py-1.5 font-mono text-xs transition-colors duration-200"
-      >
-        {activeCategory === null && (
-          <motion.div
-            layoutId="activeFilterPill"
-            transition={{ type: "spring", damping: 25, stiffness: 350 }}
-            className="absolute inset-0 rounded-lg border border-purple/60 bg-purple/15 shadow-[0_0_20px_-3px_rgba(177,74,255,0.35)]"
-          />
-        )}
-        {activeCategory !== null && (
-          <div className="absolute inset-0 rounded-lg border border-border bg-surface/60 group-hover:border-border-bright" />
-        )}
-
-        <span
-          className={`relative z-10 flex items-center gap-1.5 ${
-            activeCategory === null ? "text-purple-light font-bold" : "text-muted group-hover:text-foreground"
-          }`}
-        >
-          ✦ All
-          <span
-            className={`rounded px-1 text-[10px] tabular-nums transition-colors ${
-              activeCategory === null
-                ? "bg-purple/25 text-purple-light"
-                : "bg-surface-3 text-muted group-hover:text-secondary"
-            }`}
-          >
-            {total}
-          </span>
-        </span>
-      </button>
-
-      {/* Category Pills */}
-      {CATEGORIES.map((cat) => {
-        const active = activeCategory === cat;
-        const accent = CATEGORY_COLOR[cat];
-        const count = counts[cat] ?? 0;
+    <div className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
+      {pills.map((pill) => {
+        const active = activeCategory === pill.id;
+        const empty = pill.id !== null && pill.count === 0;
 
         return (
           <button
-            key={cat}
-            onClick={() => onCategoryChange(active ? null : cat)}
-            className={`group relative cursor-pointer overflow-hidden rounded-lg px-3 py-1.5 font-mono text-xs transition-transform duration-200 hover:-translate-y-0.5 active:scale-95 ${
-              count === 0 ? "opacity-45" : ""
+            key={pill.id ?? "all"}
+            onClick={() => onCategoryChange(active && pill.id ? null : pill.id)}
+            aria-pressed={active}
+            title={empty ? `No ${pill.label.toLowerCase()} tips yet` : undefined}
+            className={`group relative shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-[13px] font-medium transition-[transform,opacity] duration-200 active:scale-95 ${
+              empty && !active ? "opacity-50 hover:opacity-80" : ""
             }`}
-            title={count === 0 ? `No ${cat} tips yet` : `${count} ${cat} tip(s)`}
           >
-            {active && (
-              <motion.div
+            {active ? (
+              <motion.span
                 layoutId="activeFilterPill"
-                transition={{ type: "spring", damping: 25, stiffness: 350 }}
-                className="absolute inset-0 rounded-lg border shadow-[0_0_22px_-4px_var(--glow)]"
-                style={
-                  {
-                    borderColor: `${accent}80`,
-                    background: `${accent}22`,
-                    "--glow": `${accent}66`,
-                  } as React.CSSProperties
-                }
+                transition={{ type: "spring", damping: 28, stiffness: 360 }}
+                className="absolute inset-0 rounded-full"
+                style={{
+                  background: `${pill.accent}24`,
+                  boxShadow: `inset 0 0 0 1px ${pill.accent}80, 0 0 22px -6px ${pill.accent}88`,
+                }}
               />
-            )}
-            {!active && (
-              <div className="absolute inset-0 rounded-lg border border-border bg-surface/60 group-hover:border-border-bright" />
+            ) : (
+              <span className="absolute inset-0 rounded-full border border-border bg-surface/60 transition-colors group-hover:border-border-bright group-hover:bg-surface-2/70" />
             )}
 
             <span
-              className="relative z-10 flex items-center gap-1.5"
-              style={active ? { color: accent, fontWeight: "bold" } : undefined}
+              className={`relative z-10 flex items-center gap-1.5 ${
+                active ? "font-semibold" : "text-secondary group-hover:text-foreground"
+              }`}
+              style={active ? { color: pill.accent } : undefined}
             >
-              <span className="transition-transform duration-200 group-hover:scale-125">
-                {CATEGORY_EMOJI[cat]}
-              </span>
-              <span className={active ? "" : "text-muted group-hover:text-foreground"}>
-                {capitalize(cat)}
-              </span>
               <span
-                className="rounded px-1 text-[10px] tabular-nums"
-                style={
-                  active
-                    ? { background: `${accent}2e`, color: accent }
-                    : undefined
-                }
+                aria-hidden
+                className="transition-transform duration-200 group-hover:scale-125"
               >
-                <span className={active ? "" : "text-muted"}>{count}</span>
+                {pill.emoji}
+              </span>
+              {pill.label}
+              <span
+                className={`min-w-[1.1rem] rounded-full px-1.5 text-2xs tabular-nums ${
+                  active ? "" : "bg-surface-3 text-muted"
+                }`}
+                style={active ? { background: `${pill.accent}33` } : undefined}
+              >
+                {pill.count}
               </span>
             </span>
           </button>

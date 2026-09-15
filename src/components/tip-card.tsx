@@ -65,8 +65,8 @@ export function TipCard({ tip, index = 0, onOpen }: TipCardProps) {
               style={{ background: `linear-gradient(180deg, ${accent}, transparent)` }}
             />
 
-            <div className="relative flex gap-4 p-5">
-              <div className="shrink-0 pt-1">
+            <div className="relative flex gap-3 p-4 sm:gap-4 sm:p-5">
+              <div className="shrink-0">
                 <VoteButtons
                   tipId={tip.id}
                   initialScore={tip.vote_score ?? 0}
@@ -94,13 +94,16 @@ export function TipCard({ tip, index = 0, onOpen }: TipCardProps) {
                   <span>{relativeTime(tip.created_at)}</span>
                   {showStatus && (
                     <span
-                      className={`ml-auto rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
+                      className={`chip ml-auto ${
                         tip.status === "pending"
                           ? "bg-purple/15 text-purple-light"
                           : "bg-red/15 text-red-light"
                       }`}
                     >
-                      {tip.status}
+                      {tip.status === "pending" && (
+                        <span className="h-1.5 w-1.5 animate-glow-pulse rounded-full bg-purple-light" />
+                      )}
+                      {tip.status === "pending" ? "In review" : capitalize(tip.status)}
                     </span>
                   )}
                 </div>
@@ -132,7 +135,7 @@ export function TipCard({ tip, index = 0, onOpen }: TipCardProps) {
                   </div>
                 )}
 
-                <p className="mt-2 line-clamp-3 whitespace-pre-line text-[15px] leading-relaxed text-secondary">
+                <p className="mt-2 line-clamp-3 whitespace-pre-line text-md text-secondary">
                   {tip.content}
                 </p>
 

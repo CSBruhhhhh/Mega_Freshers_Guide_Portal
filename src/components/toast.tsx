@@ -66,7 +66,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         ))}
 
         {queue.length > MAX_VISIBLE && (
-          <p className="pointer-events-none text-right font-mono text-[10px] text-muted">
+          <p className="pointer-events-none text-right text-2xs text-muted">
             +{queue.length - MAX_VISIBLE} more
           </p>
         )}
@@ -99,22 +99,23 @@ function ToastCard({
 
   return (
     <div
-      className={`glass pointer-events-auto relative overflow-hidden p-3 pl-4 ${
+      className={`glass pointer-events-auto relative overflow-hidden rounded-2xl p-3.5 shadow-2xl ${
         leaving ? "animate-toast-out" : "animate-toast-in"
       }`}
-      style={{ animationDelay: `${index * 40}ms`, borderColor: `${accent}55` }}
+      style={{
+        animationDelay: `${index * 40}ms`,
+        borderColor: `color-mix(in srgb, ${accent} 35%, transparent)`,
+        background: "rgba(12, 11, 18, 0.95)",
+      }}
       role="status"
     >
-      <span
-        aria-hidden
-        className="absolute inset-y-0 left-0 w-[3px]"
-        style={{ background: accent }}
-      />
-
-      <div className="flex items-start gap-2.5">
+      <div className="flex items-start gap-3">
         <span
-          className="mt-px font-mono text-xs font-bold"
-          style={{ color: accent }}
+          className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold"
+          style={{
+            color: accent,
+            background: `color-mix(in srgb, ${accent} 16%, transparent)`,
+          }}
         >
           {icon}
         </span>
@@ -132,7 +133,7 @@ function ToastCard({
             setTimeout(onDismiss, 200);
           }}
           aria-label="Dismiss notification"
-          className="cursor-pointer font-mono text-[11px] text-muted transition-colors hover:text-foreground"
+          className="cursor-pointer text-xs text-muted transition-colors hover:text-foreground"
         >
           ✕
         </button>

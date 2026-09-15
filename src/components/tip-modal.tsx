@@ -6,7 +6,7 @@ import type { TipWithAuthor as Tip } from "@/types/database";
 import {
   CATEGORY_COLOR,
   CATEGORY_EMOJI,
-  STATUS_STYLES,
+  capitalize,
   readTime,
   relativeTime,
 } from "@/lib/utils";
@@ -24,6 +24,13 @@ interface TipModalProps {
 // physical system rather than three unrelated easings.
 const SPRING = { type: "spring" as const, damping: 26, stiffness: 280 };
 
+const STATUS_CHIP = {
+  pending: { className: "bg-purple/15 text-purple-light", label: "In review" },
+  approved: { className: "bg-green/15 text-green", label: "✓ Verified" },
+  rejected: { className: "bg-red/15 text-red-light", label: "Rejected" },
+  removed: { className: "bg-surface-3 text-muted", label: "Taken down" },
+} as const;
+
 export function TipModal({ tip, onClose }: TipModalProps) {
   // Tracks WHICH tip the lightbox is open for, so opening a different tip
   // implicitly closes it — no reset effect needed.
@@ -40,17 +47,17 @@ export function TipModal({ tip, onClose }: TipModalProps) {
 
     function handleKey(e: KeyboardEvent) {
       if (e.key !== "Escape") return;
-      setLightboxFor((openFor) => {
-        // Escape peels one layer at a time: lightbox first, then the modal.
-        if (openFor) return null;
-        onClose();
-        return null;
-      });
+      // Escape peels one layer at a time: lightbox first, then the modal.
+      // Decided from the current value, NOT inside a setState updater — calling
+      // the parent's onClose() from an updater runs during render and React
+      // errors with "Cannot update a component while rendering a different one".
+      if (lightboxFor) setLightboxFor(null);
+      else onClose();
     }
 
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [tip, onClose]);
+  }, [tip, onClose, lightboxFor]);
 
   async function copyLink() {
     if (!tip) return;
@@ -90,11 +97,20 @@ export function TipModal({ tip, onClose }: TipModalProps) {
           <motion.div
             layoutId={`tip-${tip.id}`}
             transition={SPRING}
-            className="glass relative z-10 max-h-[88vh] w-full max-w-2xl overflow-y-auto rounded-t-2xl sm:rounded-2xl"
+            className="glass relative z-10 max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-b-none rounded-t-3xl sm:rounded-3xl"
+            style={{ background: "rgba(12, 11, 18, 0.94)" }}
             role="dialog"
             aria-modal="true"
             aria-label={tip.title}
           >
+            {/* Category glow bleeding in from the top */}
+            <span
+              aria-hidden
+              className="pointer-events-none absolute inset-x-0 top-0 h-40 opacity-60"
+              style={{
+                background: `radial-gradient(ellipse 60% 100% at 50% 0%, ${CATEGORY_COLOR[tip.category]}33, transparent)`,
+              }}
+            />
             <span
               aria-hidden
               className="absolute inset-x-0 top-0 h-px"
@@ -104,59 +120,47 @@ export function TipModal({ tip, onClose }: TipModalProps) {
             />
 
             {/* Drag affordance on mobile */}
-            <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-border sm:hidden" />
+            <div className="relative mx-auto mt-2.5 h-1 w-10 rounded-full bg-border-bright sm:hidden" />
 
-            <div className="p-5 sm:p-7">
+            <div className="relative p-5 sm:p-8">
               <div className="flex items-start justify-between gap-4">
-                <div className="flex min-w-0 items-start gap-3">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs text-muted">
                   <span
-                    className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-xl"
+                    className="chip"
                     style={{
-                      background: `${CATEGORY_COLOR[tip.category]}1a`,
-                      border: `1px solid ${CATEGORY_COLOR[tip.category]}38`,
+                      color: CATEGORY_COLOR[tip.category],
+                      background: `${CATEGORY_COLOR[tip.category]}1c`,
                     }}
                   >
-                    {CATEGORY_EMOJI[tip.category]}
+                    {CATEGORY_EMOJI[tip.category]} {capitalize(tip.category)}
                   </span>
-                  <div className="min-w-0">
-                    <h2 className="text-xl font-bold leading-tight">{tip.title}</h2>
-                    <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[10px] uppercase tracking-wider">
-                      <span
-                        className="rounded px-1.5 py-0.5 font-bold"
-                        style={{
-                          color: CATEGORY_COLOR[tip.category],
-                          background: `${CATEGORY_COLOR[tip.category]}14`,
-                        }}
-                      >
-                        {tip.category}
-                      </span>
-                      <span
-                        className={`rounded border px-1.5 py-0.5 ${STATUS_STYLES[tip.status]}`}
-                      >
-                        {tip.status}
-                      </span>
-                      {tip.location && (
-                        <span className="text-muted">📍 {tip.location}</span>
-                      )}
-                      <span className="text-muted">
-                        {relativeTime(tip.created_at)} · {readTime(tip.content)}
-                      </span>
-                    </div>
-                  </div>
+                  <span className={`chip ${STATUS_CHIP[tip.status].className}`}>
+                    {STATUS_CHIP[tip.status].label}
+                  </span>
+                  {tip.location && <span>📍 {tip.location}</span>}
+                  <span>
+                    {relativeTime(tip.created_at)} · {readTime(tip.content)}
+                  </span>
                 </div>
 
                 <button
                   onClick={onClose}
                   aria-label="Close tip"
-                  className="shrink-0 cursor-pointer rounded-md border border-border px-2 py-1 font-mono text-xs text-muted transition-colors hover:border-border-bright hover:text-foreground"
+                  className="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-full border border-border bg-surface/70 text-muted transition-all hover:rotate-90 hover:border-border-bright hover:text-foreground"
                 >
-                  ✕
+                  <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" aria-hidden>
+                    <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                  </svg>
                 </button>
               </div>
 
+              <h2 className="mt-4 text-2xl font-black leading-tight tracking-tight sm:text-3xl">
+                {tip.title}
+              </h2>
+
               {/* Media */}
               {tip.media_url && (
-                <div className="mt-5 overflow-hidden rounded-xl border border-border">
+                <div className="mt-5 overflow-hidden rounded-2xl border border-border">
                   {tip.media_type === "video" ? (
                     <video
                       src={tip.media_url}
@@ -167,7 +171,7 @@ export function TipModal({ tip, onClose }: TipModalProps) {
                   ) : (
                     <button
                       onClick={() => setLightboxFor(tip.id)}
-                      className="group block w-full cursor-zoom-in"
+                      className="group relative block w-full cursor-zoom-in"
                       aria-label="View image full size"
                     >
                       {/* User-uploaded media of unknown dimensions — plain <img>
@@ -178,6 +182,9 @@ export function TipModal({ tip, onClose }: TipModalProps) {
                         alt=""
                         className="max-h-[52vh] w-full bg-black object-contain transition-transform duration-500 group-hover:scale-[1.02]"
                       />
+                      <span className="chip absolute bottom-3 right-3 bg-black/70 text-secondary opacity-0 backdrop-blur transition-opacity group-hover:opacity-100">
+                        ⤢ Full size
+                      </span>
                     </button>
                   )}
                 </div>
@@ -187,38 +194,34 @@ export function TipModal({ tip, onClose }: TipModalProps) {
                   disappearing with no explanation is the behaviour this app
                   exists to replace. */}
               {tip.moderator_note && (
-                <div className="mt-5 rounded-xl border border-border bg-surface-2/60 p-3.5">
-                  <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-muted">
+                <div className="mt-5 rounded-2xl border border-red/25 bg-red/[0.06] p-4">
+                  <p className="eyebrow text-red-light">
                     {tip.status === "removed"
                       ? "↩ Taken down by a moderator"
                       : "✕ Rejected by a moderator"}
                   </p>
-                  <p className="mt-1.5 text-[13px] leading-relaxed text-secondary">
+                  <p className="mt-1.5 text-sm leading-relaxed text-secondary">
                     {tip.moderator_note}
                   </p>
                 </div>
               )}
 
-              <p className="mt-5 whitespace-pre-line text-[15px] leading-relaxed text-secondary">
+              <p className="mt-5 whitespace-pre-line text-base leading-relaxed text-foreground/85">
                 {tip.content}
               </p>
 
-              <div className="mt-5">
+              <div className="mt-6">
+                <p className="eyebrow mb-2">Posted by</p>
                 <AuthorBadge author={tip.author} variant="full" />
               </div>
 
-              <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-border pt-4">
+              <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-border/70 pt-5">
                 <VoteButtons tipId={tip.id} initialScore={tip.vote_score ?? 0} />
+                <span className="text-xs text-muted">Was this useful?</span>
 
-                <button
-                  onClick={copyLink}
-                  className="chamfer cursor-pointer border border-border bg-surface/70 px-3 py-1.5 font-mono text-[11px] uppercase tracking-wider text-secondary transition-all hover:border-border-bright hover:text-foreground active:scale-95"
-                >
+                <button onClick={copyLink} className="btn btn-sm btn-ghost ml-auto">
                   🔗 Copy link
                 </button>
-                <span className="ml-auto font-mono text-[10px] text-muted">
-                  id: {tip.id.slice(0, 8)}
-                </span>
               </div>
             </div>
           </motion.div>
@@ -236,7 +239,7 @@ export function TipModal({ tip, onClose }: TipModalProps) {
                 <motion.img
                   src={tip.media_url}
                   alt=""
-                  className="max-h-full max-w-full object-contain"
+                  className="max-h-full max-w-full rounded-lg object-contain"
                   initial={{ scale: 0.94, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
                   exit={{ scale: 0.94, opacity: 0 }}

@@ -1,20 +1,23 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import type { ModerationQueueItem } from "@/app/api/moderation/route";
 import type { TipStatus } from "@/types/database";
 import {
   CATEGORY_EMOJI,
   CATEGORY_COLOR,
-  STATUS_STYLES,
-  STATUS_DOT,
   relativeTime,
   capitalize,
 } from "@/lib/utils";
+import { Segmented } from "./segmented";
+import { useToast } from "./toast";
 
 interface ModerationQueueProps {
   onQueueUpdated?: () => void;
 }
+
+type Filter = "pending" | "approved" | "rejected" | "removed" | "all";
 
 type QueueResult = {
   key: string;
@@ -22,8 +25,93 @@ type QueueResult = {
   error: string | null;
 };
 
+/**
+ * One-click starting points for the required reason. They fill the box rather
+ * than submitting, so a moderator can still add specifics — a canned reason
+ * with no detail is barely better than no reason.
+ */
+const QUICK_REASONS: Record<"rejected" | "removed", string[]> = {
+  rejected: [
+    "Duplicate of an existing tip.",
+    "Contradicts an approved tip without a source.",
+    "Too vague to act on — add where, when or how much.",
+    "Not about campus life.",
+  ],
+  removed: [
+    "No longer accurate this semester.",
+    "Superseded by a newer, more detailed tip.",
+    "Reported as wrong by several students.",
+  ],
+};
+
+const MIN_REASON = 8;
+
+function isFlagged(item: ModerationQueueItem) {
+  return Boolean(item.moderation?.duplicate || item.moderation?.conflict);
+}
+
+const STATUS_CHIP: Record<TipStatus, string> = {
+  pending: "bg-purple/15 text-purple-light",
+  approved: "bg-green/15 text-green",
+  rejected: "bg-red/15 text-red-light",
+  removed: "bg-surface-3 text-muted",
+};
+
+/** Animated ring — the similarity score is the single most useful number here. */
+function SimilarityRing({ percent }: { percent: number }) {
+  const radius = 26;
+  const circumference = 2 * Math.PI * radius;
+  const color =
+    percent > 70 ? "var(--red)" : percent > 40 ? "var(--purple)" : "var(--cyan)";
+
+  return (
+    <div className="relative grid h-[68px] w-[68px] shrink-0 place-items-center">
+      <svg viewBox="0 0 64 64" className="absolute inset-0 -rotate-90" aria-hidden>
+        <circle cx="32" cy="32" r={radius} fill="none" stroke="var(--surface-3)" strokeWidth="5" />
+        <motion.circle
+          cx="32"
+          cy="32"
+          r={radius}
+          fill="none"
+          stroke={color}
+          strokeWidth="5"
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          initial={{ strokeDashoffset: circumference }}
+          animate={{ strokeDashoffset: circumference * (1 - percent / 100) }}
+          transition={{ duration: 1, ease: [0.22, 1, 0.36, 1] }}
+          style={{ filter: `drop-shadow(0 0 6px ${color})` }}
+        />
+      </svg>
+      <span className="text-sm font-bold tabular-nums" style={{ color }}>
+        {percent}%
+      </span>
+    </div>
+  );
+}
+
+function QueueSkeleton() {
+  return (
+    <div className="panel grid overflow-hidden lg:grid-cols-[1fr_300px]">
+      <div className="space-y-3 p-5">
+        <div className="skeleton h-3 w-40" />
+        <div className="skeleton h-5 w-2/3" />
+        <div className="skeleton h-3.5 w-full" />
+        <div className="skeleton h-3.5 w-4/5" />
+      </div>
+      <div className="flex items-center gap-4 border-t border-border/60 p-5 lg:border-l lg:border-t-0">
+        <div className="skeleton h-16 w-16 rounded-full" />
+        <div className="flex-1 space-y-2">
+          <div className="skeleton h-3 w-20" />
+          <div className="skeleton h-3 w-full" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function ModerationQueue({ onQueueUpdated }: ModerationQueueProps) {
-  const [statusFilter, setStatusFilter] = useState<string>("pending");
+  const [filter, setFilter] = useState<Filter>("pending");
   const [flaggedOnly, setFlaggedOnly] = useState(false);
   const [reloadCount, setReloadCount] = useState(0);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
@@ -35,21 +123,18 @@ export function ModerationQueue({ onQueueUpdated }: ModerationQueueProps) {
   } | null>(null);
   const [reasonText, setReasonText] = useState("");
   const [result, setResult] = useState<QueueResult | null>(null);
+  const toast = useToast();
 
-  // Identifies the fetch the UI currently wants. `loading` is derived from it,
-  // so no setState runs synchronously inside the effect (cascading renders).
-  const requestKey = `${statusFilter}#${flaggedOnly}#${reloadCount}`;
+  // Everything is fetched once and filtered here, so every tab can show a
+  // live count and switching tabs is instant. Fine at proof-of-concept scale.
+  const requestKey = `all#${reloadCount}`;
 
   useEffect(() => {
     let cancelled = false;
 
     (async () => {
       try {
-        const params = new URLSearchParams();
-        params.set("status", statusFilter);
-        if (flaggedOnly) params.set("flagged", "true");
-
-        const res = await fetch(`/api/moderation?${params.toString()}`);
+        const res = await fetch(`/api/moderation?status=all`);
         const data = await res.json();
         if (cancelled) return;
 
@@ -73,18 +158,45 @@ export function ModerationQueue({ onQueueUpdated }: ModerationQueueProps) {
       }
     })();
 
-    // Drop an in-flight response if the filter changes before it lands.
     return () => {
       cancelled = true;
     };
-  }, [statusFilter, flaggedOnly, requestKey]);
+  }, [requestKey]);
 
-  const loading = result?.key !== requestKey;
-  const items = loading ? [] : result.items;
-  const error = loading ? null : result.error;
+  // First load shows skeletons; a refresh after an action keeps the old list
+  // on screen so cards animate out instead of the whole queue blinking.
+  const firstLoad = result === null;
+  const allItems = useMemo(() => result?.items ?? [], [result]);
+  const error = result?.error ?? null;
+
+  const counts = useMemo(() => {
+    const c = { pending: 0, approved: 0, rejected: 0, removed: 0, all: 0, flagged: 0 };
+    for (const item of allItems) {
+      c[item.tip.status] += 1;
+      c.all += 1;
+      if (item.tip.status === "pending" && isFlagged(item)) c.flagged += 1;
+    }
+    return c;
+  }, [allItems]);
+
+  const items = useMemo(
+    () =>
+      allItems.filter(
+        (i) =>
+          (filter === "all" || i.tip.status === filter) &&
+          (!flaggedOnly || isFlagged(i)),
+      ),
+    [allItems, filter, flaggedOnly],
+  );
+
+  function openReason(tipId: string, status: "rejected" | "removed") {
+    setReasonFor({ tipId, status });
+    setReasonText("");
+  }
 
   async function handleStatusChange(
     tipId: string,
+    title: string,
     newStatus: TipStatus,
     note?: string,
   ) {
@@ -98,350 +210,418 @@ export function ModerationQueue({ onQueueUpdated }: ModerationQueueProps) {
 
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        alert(`Failed to update tip: ${data.error || res.status}`);
+        toast({
+          tone: "error",
+          title: "Couldn't update tip",
+          detail: data.error || `HTTP ${res.status}`,
+        });
         return;
       }
 
-      // Bumping the token re-runs the effect above, refreshing the queue.
+      toast({
+        tone: newStatus === "approved" ? "success" : "info",
+        title:
+          newStatus === "approved"
+            ? "Approved — now live"
+            : newStatus === "removed"
+              ? "Taken down"
+              : "Rejected",
+        detail: title,
+      });
+
       setReasonFor(null);
       setReasonText("");
       setReloadCount((n) => n + 1);
       onQueueUpdated?.();
     } catch (err) {
-      alert(`Error: ${err instanceof Error ? err.message : "Network error"}`);
+      toast({
+        tone: "error",
+        title: "Couldn't update tip",
+        detail: err instanceof Error ? err.message : "Network error",
+      });
     } finally {
       setActionLoadingId(null);
     }
   }
 
   return (
-    <div className="space-y-4">
-      {/* Moderation Controls / Filters */}
-      <div className="panel flex flex-wrap items-center justify-between gap-3 p-3">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-purple-light">
-            FILTER:
-          </span>
-          {(["pending", "all", "approved", "rejected"] as const).map((s) => (
-            <button
-              key={s}
-              onClick={() => setStatusFilter(s)}
-              className={`chamfer cursor-pointer px-2.5 py-1 font-mono text-[11px] transition-all active:scale-95 ${
-                statusFilter === s
-                  ? "bg-purple font-bold text-black shadow-[0_0_15px_-3px_var(--purple)]"
-                  : "bg-surface text-muted hover:text-foreground hover:bg-surface-2"
-              }`}
-            >
-              {capitalize(s)}
-            </button>
-          ))}
+    <div className="space-y-5">
+      {/* ── Toolbar ── */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="no-scrollbar -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+          <Segmented
+            id="queue-filter"
+            ariaLabel="Filter by status"
+            size="sm"
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: "pending", label: "Pending", count: counts.pending },
+              { value: "approved", label: "Approved", count: counts.approved, tone: "var(--green)" },
+              { value: "rejected", label: "Rejected", count: counts.rejected, tone: "var(--red)" },
+              { value: "removed", label: "Taken down", count: counts.removed, tone: "var(--text-muted)" },
+              { value: "all", label: "All", count: counts.all, tone: "var(--blue)" },
+            ]}
+          />
         </div>
 
-        <label className="flex cursor-pointer items-center gap-2 font-mono text-xs text-muted hover:text-foreground">
-          <input
-            type="checkbox"
-            checked={flaggedOnly}
-            onChange={(e) => setFlaggedOnly(e.target.checked)}
-            className="h-3.5 w-3.5 rounded border-border accent-purple"
-          />
-          Flagged Only (⚡/⚠️)
-        </label>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setFlaggedOnly((v) => !v)}
+            aria-pressed={flaggedOnly}
+            className={`btn btn-sm ${flaggedOnly ? "btn-danger" : "btn-ghost"}`}
+            title="Only tips the AI marked as a duplicate or conflict"
+          >
+            ⚡ Flagged by AI
+            {counts.flagged > 0 && (
+              <span className="rounded-full bg-red px-1.5 text-2xs font-bold text-black">
+                {counts.flagged}
+              </span>
+            )}
+          </button>
+          <button
+            onClick={() => setReloadCount((n) => n + 1)}
+            className="btn btn-sm btn-ghost"
+            aria-label="Refresh queue"
+            title="Refresh"
+          >
+            ↻
+          </button>
+        </div>
       </div>
 
-      {/* Queue Items or Status */}
-      {loading ? (
-        <div className="flex flex-col items-center gap-3 py-16">
-          <div className="flex gap-1.5">
-            <span className="h-2 w-2 animate-pulse rounded-full bg-purple" style={{ animationDelay: "0ms" }} />
-            <span className="h-2 w-2 animate-pulse rounded-full bg-blue" style={{ animationDelay: "150ms" }} />
-            <span className="h-2 w-2 animate-pulse rounded-full bg-cyan" style={{ animationDelay: "300ms" }} />
-          </div>
-          <p className="font-mono text-xs text-muted">Checking moderation queue...</p>
+      {/* ── Body ── */}
+      {firstLoad ? (
+        <div className="space-y-3">
+          <QueueSkeleton />
+          <QueueSkeleton />
         </div>
       ) : error ? (
-        <div className="panel rounded-xl border-red-dark/60 bg-red-dim/30 p-6 text-center">
-          <p className="font-mono text-xs font-bold uppercase text-red-light">Queue Error</p>
-          <p className="text-sm text-red-light/80">{error}</p>
+        <div className="panel border-red/40 p-8 text-center">
+          <p className="text-lg font-bold text-red-light">Couldn&apos;t load the queue</p>
+          <p className="mt-1 text-sm text-secondary">{error}</p>
+          <button
+            onClick={() => setReloadCount((n) => n + 1)}
+            className="btn btn-ghost mt-4"
+          >
+            Try again
+          </button>
         </div>
       ) : items.length === 0 ? (
-        <div className="panel rounded-xl border-dashed p-12 text-center">
-          <p className="mb-1 text-2xl">✨</p>
-          <p className="font-mono text-xs font-bold uppercase text-muted">Queue is clear</p>
-          <p className="mt-1 text-sm text-secondary">
-            No tips match the current filter ({statusFilter}).
+        <div className="panel relative overflow-hidden px-6 py-16 text-center">
+          <span
+            aria-hidden
+            className="pointer-events-none absolute left-1/2 top-8 h-32 w-56 -translate-x-1/2 rounded-full bg-green/10 blur-3xl"
+          />
+          <div className="relative mx-auto grid h-14 w-14 place-items-center rounded-2xl border border-green/30 bg-green/10 text-2xl">
+            {filter === "pending" ? "✓" : "∅"}
+          </div>
+          <p className="relative mt-4 text-lg font-bold">
+            {filter === "pending" ? "Inbox zero" : "Nothing here"}
+          </p>
+          <p className="relative mt-1 text-sm text-secondary">
+            {filter === "pending"
+              ? "Every submitted tip has been reviewed. Nice."
+              : `No ${filter === "all" ? "" : filter === "removed" ? "taken-down " : `${filter} `}tips${flaggedOnly ? " flagged by the AI" : ""}.`}
           </p>
         </div>
       ) : (
-        <div className="space-y-4">
-          <p className="font-mono text-[10px] uppercase tracking-widest text-muted">
-            {items.length} item{items.length !== 1 ? "s" : ""} in moderation queue
-          </p>
+        <motion.div layout className="space-y-4">
+          <AnimatePresence mode="popLayout" initial={false}>
+            {items.map(({ tip, moderation }) => {
+              const isProcessing = actionLoadingId === tip.id;
+              const scorePercent = moderation
+                ? Math.round(moderation.similarity_score * 100)
+                : 0;
+              const flagged = Boolean(moderation?.duplicate || moderation?.conflict);
+              const accent = CATEGORY_COLOR[tip.category] ?? "#b14aff";
+              const composing = reasonFor?.tipId === tip.id;
+              const verdictColor = moderation?.duplicate
+                ? "var(--red)"
+                : moderation?.conflict
+                  ? "var(--purple)"
+                  : moderation
+                    ? "var(--green)"
+                    : "var(--border-bright)";
 
-          {items.map(({ tip, moderation }) => {
-            const isProcessing = actionLoadingId === tip.id;
-            const scorePercent = moderation ? Math.round(moderation.similarity_score * 100) : 0;
-            const isFlagged = moderation?.duplicate || moderation?.conflict;
-            const catColor = CATEGORY_COLOR[tip.category] ?? "#b14aff";
+              return (
+                <motion.article
+                  key={tip.id}
+                  layout
+                  initial={{ opacity: 0, y: 14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.2 } }}
+                  transition={{ type: "spring", damping: 28, stiffness: 300 }}
+                  className="panel relative overflow-hidden"
+                  style={
+                    flagged
+                      ? { boxShadow: `0 0 0 1px color-mix(in srgb, ${verdictColor} 35%, transparent), 0 12px 40px -24px ${verdictColor}` }
+                      : undefined
+                  }
+                >
+                  {/* Verdict-coloured hairline: red duplicate, purple conflict, green clear */}
+                  <span
+                    aria-hidden
+                    className="absolute inset-x-0 top-0 h-px"
+                    style={{
+                      background: `linear-gradient(90deg, transparent, ${verdictColor}, transparent)`,
+                    }}
+                  />
 
-            return (
-              <div
-                key={tip.id}
-                className={`panel hud p-4 transition-all ${
-                  isFlagged
-                    ? "border-red-dark/60 shadow-[0_0_24px_-10px_rgba(255,59,92,0.25)]"
-                    : "border-border"
-                }`}
-              >
-                {/* Header Row */}
-                <div className="mb-2.5 flex flex-wrap items-start justify-between gap-3">
-                  <div className="flex items-start gap-2.5">
-                    <span className="text-xl leading-none">{CATEGORY_EMOJI[tip.category]}</span>
-                    <div>
-                      <h3 className="text-base font-semibold leading-tight text-foreground">
+                  <div className="grid lg:grid-cols-[1fr_300px]">
+                    {/* ── The tip ── */}
+                    <div className="min-w-0 p-5">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+                        <span className="font-semibold" style={{ color: accent }}>
+                          {CATEGORY_EMOJI[tip.category]} {capitalize(tip.category)}
+                        </span>
+                        {tip.location && (
+                          <>
+                            <span aria-hidden className="text-muted/50">·</span>
+                            <span>📍 {tip.location}</span>
+                          </>
+                        )}
+                        <span aria-hidden className="text-muted/50">·</span>
+                        <span>{relativeTime(tip.created_at)}</span>
+                        <span className={`chip ml-auto ${STATUS_CHIP[tip.status]}`}>
+                          {tip.status === "removed" ? "Taken down" : capitalize(tip.status)}
+                        </span>
+                      </div>
+
+                      <h3 className="mt-2 text-lg font-bold leading-snug tracking-tight">
                         {tip.title}
                       </h3>
-                      <div className="mt-1.5 flex flex-wrap items-center gap-2 font-mono text-[10px]">
-                        {/* Category badge */}
-                        <span
-                          className="rounded border px-1.5 py-0.5"
-                          style={{
-                            borderColor: `${catColor}66`,
-                            backgroundColor: `${catColor}18`,
-                            color: catColor,
-                          }}
-                        >
-                          {capitalize(tip.category)}
-                        </span>
 
-                        {/* Status badge */}
-                        <span
-                          className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 ${STATUS_STYLES[tip.status]}`}
-                        >
-                          <span
-                            className={`h-1.5 w-1.5 rounded-full ${STATUS_DOT[tip.status]}`}
-                          />
-                          {tip.status}
-                        </span>
+                      <p className="mt-2 whitespace-pre-line text-md text-secondary">
+                        {tip.content}
+                      </p>
 
-                        {tip.location && (
-                          <span className="text-muted">📍 {tip.location}</span>
-                        )}
-                        <span className="text-muted">{relativeTime(tip.created_at)}</span>
-                      </div>
+                      {tip.media_url && (
+                        <div className="mt-3 w-full max-w-sm overflow-hidden rounded-xl border border-border">
+                          {tip.media_type === "video" ? (
+                            <video
+                              src={tip.media_url}
+                              controls
+                              playsInline
+                              preload="metadata"
+                              className="h-40 w-full bg-black object-cover"
+                            />
+                          ) : (
+                            /* eslint-disable-next-line @next/next/no-img-element */
+                            <img
+                              src={tip.media_url}
+                              alt=""
+                              loading="lazy"
+                              className="h-40 w-full bg-black object-cover"
+                            />
+                          )}
+                        </div>
+                      )}
+
+                      {tip.moderator_note && !composing && (
+                        <div className="mt-4 rounded-xl border border-border bg-surface-2/50 px-3.5 py-2.5">
+                          <p className="eyebrow">
+                            Moderator reason
+                            {tip.moderated_at ? ` · ${relativeTime(tip.moderated_at)}` : ""}
+                          </p>
+                          <p className="mt-1 text-[13px] leading-relaxed text-secondary">
+                            {tip.moderator_note}
+                          </p>
+                        </div>
+                      )}
                     </div>
-                  </div>
 
-                  {/* Approve / reject / take down */}
-                  <div className="flex items-center gap-2">
-                    {tip.status !== "approved" && (
-                      <button
-                        onClick={() => handleStatusChange(tip.id, "approved")}
-                        disabled={isProcessing}
-                        className="chamfer cursor-pointer border border-green/60 bg-green-dim px-3 py-1 font-mono text-xs font-bold text-green transition-all hover:bg-green/20 active:scale-95 disabled:opacity-50"
-                      >
-                        {isProcessing ? "..." : "✓ Approve"}
-                      </button>
-                    )}
+                    {/* ── The AI verdict ── */}
+                    <div className="border-t border-border/60 bg-surface-2/25 p-5 lg:border-l lg:border-t-0">
+                      <p className="eyebrow flex items-center gap-1.5">
+                        <span aria-hidden>🤖</span> AI verdict
+                      </p>
 
-                    {/* Never-published tips get "reject"; live ones get
-                        "take down", which is a different thing and recorded
-                        separately so retractions stay auditable. */}
-                    {tip.status === "approved" ? (
-                      <button
-                        onClick={() => {
-                          setReasonFor({ tipId: tip.id, status: "removed" });
-                          setReasonText("");
-                        }}
-                        disabled={isProcessing}
-                        className="chamfer cursor-pointer border border-border bg-surface-2 px-3 py-1 font-mono text-xs font-bold text-muted transition-all hover:text-foreground active:scale-95 disabled:opacity-50"
-                      >
-                        ↩ Take down
-                      </button>
-                    ) : (
-                      tip.status !== "rejected" && (
-                        <button
-                          onClick={() => {
-                            setReasonFor({ tipId: tip.id, status: "rejected" });
-                            setReasonText("");
-                          }}
-                          disabled={isProcessing}
-                          className="chamfer cursor-pointer border border-red-dark/60 bg-red-dim px-3 py-1 font-mono text-xs font-bold text-red-light transition-all hover:bg-red/20 active:scale-95 disabled:opacity-50"
-                        >
-                          ✕ Reject
-                        </button>
-                      )
-                    )}
-                  </div>
-                </div>
-
-                {/* Reason box — required before a reject or take-down lands */}
-                {reasonFor?.tipId === tip.id && (
-                  <div className="animate-scale-in mb-3 rounded-lg border border-border bg-surface-2/60 p-3">
-                    <label
-                      htmlFor={`reason-${tip.id}`}
-                      className="mb-1.5 block font-mono text-[10px] uppercase tracking-widest text-muted"
-                    >
-                      {reasonFor.status === "removed"
-                        ? "Why is this being taken down?"
-                        : "Why is this being rejected?"}
-                    </label>
-
-                    <textarea
-                      id={`reason-${tip.id}`}
-                      value={reasonText}
-                      onChange={(e) => setReasonText(e.target.value)}
-                      rows={2}
-                      maxLength={500}
-                      autoFocus
-                      placeholder={
-                        reasonFor.status === "removed"
-                          ? "e.g. The night canteen changed hours this semester, so this is now wrong."
-                          : "e.g. Duplicate of an existing tip about the same dhaba."
-                      }
-                      className="w-full resize-y text-[13px]"
-                    />
-
-                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                      <span
-                        className={`font-mono text-[10px] ${
-                          reasonText.trim().length < 8
-                            ? "text-muted"
-                            : "text-green"
-                        }`}
-                      >
-                        {reasonText.trim().length < 8
-                          ? `${8 - reasonText.trim().length} more characters needed`
-                          : "✓ reason will be shown to the poster"}
-                      </span>
-
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          onClick={() => {
-                            setReasonFor(null);
-                            setReasonText("");
-                          }}
-                          className="chamfer cursor-pointer border border-border px-2.5 py-1 font-mono text-[11px] text-muted transition-colors hover:text-foreground active:scale-95"
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          onClick={() =>
-                            handleStatusChange(
-                              tip.id,
-                              reasonFor.status,
-                              reasonText.trim(),
-                            )
-                          }
-                          disabled={isProcessing || reasonText.trim().length < 8}
-                          className="chamfer cursor-pointer border border-red-dark/60 bg-red-dim px-3 py-1 font-mono text-[11px] font-bold text-red-light transition-all hover:bg-red/20 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
-                        >
-                          {isProcessing
-                            ? "…"
-                            : reasonFor.status === "removed"
-                              ? "Confirm take-down"
-                              : "Confirm reject"}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* An existing moderator note, so the decision stays visible */}
-                {tip.moderator_note && reasonFor?.tipId !== tip.id && (
-                  <div className="mb-3 rounded-lg border border-border bg-surface-2/40 p-2.5">
-                    <p className="font-mono text-[9px] uppercase tracking-widest text-muted">
-                      Moderator reason
-                      {tip.moderated_at
-                        ? ` · ${relativeTime(tip.moderated_at)}`
-                        : ""}
-                    </p>
-                    <p className="mt-1 text-[13px] leading-relaxed text-secondary">
-                      {tip.moderator_note}
-                    </p>
-                  </div>
-                )}
-
-                {/* Content */}
-                <p className="mb-3 border-t border-border/50 pt-2.5 text-sm leading-relaxed text-secondary">
-                  {tip.content}
-                </p>
-
-                {/* AI Moderation Verdict Box */}
-                <div className="rounded-lg border border-border bg-surface/80 p-3 font-mono text-xs">
-                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                    <span className="flex items-center gap-1.5 text-[10px] font-bold tracking-wider text-muted">
-                      <span className="text-purple">🤖</span> AI MODERATION VERDICT
-                    </span>
-
-                    {/* Flags */}
-                    <div className="flex items-center gap-1.5 text-[10px]">
                       {moderation ? (
                         <>
-                          {moderation.duplicate && (
-                            <span className="rounded border border-red-dark/60 bg-red-dim px-1.5 py-0.5 font-bold text-red-light">
-                              ⚠️ DUPLICATE
-                            </span>
-                          )}
-                          {moderation.conflict && (
-                            <span className="rounded border border-purple-dark/60 bg-purple-dim px-1.5 py-0.5 font-bold text-purple-light">
-                              ⚡ CONFLICT
-                            </span>
-                          )}
-                          {!moderation.duplicate && !moderation.conflict && (
-                            <span className="rounded border border-green/40 bg-green-dim px-1.5 py-0.5 text-green">
-                              ✓ CLEAR
-                            </span>
-                          )}
+                          <div className="mt-3 flex items-center gap-4">
+                            <SimilarityRing percent={scorePercent} />
+                            <div className="min-w-0 space-y-1.5">
+                              <p className="text-2xs text-muted">Similarity to existing tips</p>
+                              <div className="flex flex-wrap gap-1.5">
+                                {moderation.duplicate && (
+                                  <span className="chip bg-red/15 text-red-light">⚠ Duplicate</span>
+                                )}
+                                {moderation.conflict && (
+                                  <span className="chip bg-purple/15 text-purple-light">⚡ Conflict</span>
+                                )}
+                                {!flagged && (
+                                  <span className="chip bg-green/15 text-green">✓ Clear</span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                          <p className="mt-3 text-[13px] leading-relaxed text-secondary">
+                            {moderation.reason ||
+                              "First tip in this category — nothing to compare against."}
+                          </p>
                         </>
                       ) : (
-                        <span className="rounded border border-border bg-surface-2 px-1.5 py-0.5 text-muted">
-                          NOT ANALYSED
-                        </span>
+                        <p className="mt-3 text-[13px] leading-relaxed text-muted">
+                          Not analysed. The AI check was unavailable when this was
+                          submitted, so review it by hand.
+                        </p>
                       )}
                     </div>
                   </div>
 
-                  {/* Similarity Score bar */}
-                  {moderation && (
-                    <div className="mb-2.5">
-                      <div className="mb-1 flex justify-between text-[10px] text-muted">
-                        <span>Similarity Score</span>
-                        <span
-                          className={
-                            scorePercent > 70
-                              ? "font-bold text-red-light"
-                              : "text-purple-light"
-                          }
+                  {/* ── Actions ── */}
+                  <div className="border-t border-border/60 px-5 py-3">
+                    <AnimatePresence initial={false} mode="wait">
+                      {composing && reasonFor ? (
+                        <motion.div
+                          key="compose"
+                          initial={{ opacity: 0, height: 0 }}
+                          animate={{ opacity: 1, height: "auto" }}
+                          exit={{ opacity: 0, height: 0 }}
+                          transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                          className="overflow-hidden"
                         >
-                          {scorePercent}%
-                        </span>
-                      </div>
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-2">
-                        <div
-                          className={`h-full transition-all ${
-                            scorePercent > 70
-                              ? "bg-red"
-                              : scorePercent > 40
-                              ? "bg-purple"
-                              : "bg-cyan"
-                          }`}
-                          style={{ width: `${Math.min(100, Math.max(5, scorePercent))}%` }}
-                        />
-                      </div>
-                    </div>
-                  )}
+                          <label
+                            htmlFor={`reason-${tip.id}`}
+                            className="block pt-1 text-[13px] font-semibold"
+                          >
+                            {reasonFor.status === "removed"
+                              ? "Why is this being taken down?"
+                              : "Why is this being rejected?"}
+                            <span className="ml-1.5 font-normal text-muted">
+                              The poster will see this.
+                            </span>
+                          </label>
 
-                  {/* Reason Text */}
-                  <p className="text-[11px] leading-relaxed text-secondary">
-                    <span className="text-muted">Reason: </span>
-                    {moderation?.reason ||
-                      "First tip in category or no previous tip to compare against."}
-                  </p>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+                          <div className="mt-2 flex flex-wrap gap-1.5">
+                            {QUICK_REASONS[reasonFor.status].map((r) => (
+                              <button
+                                key={r}
+                                type="button"
+                                onClick={() => setReasonText(r)}
+                                className={`cursor-pointer rounded-full border px-2.5 py-1 text-xs transition-colors ${
+                                  reasonText === r
+                                    ? "border-purple/60 bg-purple/15 text-purple-light"
+                                    : "border-border bg-surface/60 text-secondary hover:border-border-bright hover:text-foreground"
+                                }`}
+                              >
+                                {r}
+                              </button>
+                            ))}
+                          </div>
+
+                          <textarea
+                            id={`reason-${tip.id}`}
+                            value={reasonText}
+                            onChange={(e) => setReasonText(e.target.value)}
+                            rows={2}
+                            maxLength={500}
+                            autoFocus
+                            placeholder="Pick a reason above or write your own — be specific."
+                            className="mt-2 w-full resize-y text-sm"
+                          />
+
+                          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 pb-1">
+                            <span
+                              className={`text-xs ${
+                                reasonText.trim().length < MIN_REASON ? "text-muted" : "text-green"
+                              }`}
+                            >
+                              {reasonText.trim().length < MIN_REASON
+                                ? `${MIN_REASON - reasonText.trim().length} more characters needed`
+                                : "✓ Ready to send"}
+                            </span>
+
+                            <div className="flex items-center gap-2">
+                              <button
+                                onClick={() => {
+                                  setReasonFor(null);
+                                  setReasonText("");
+                                }}
+                                className="btn btn-sm btn-ghost"
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                onClick={() =>
+                                  handleStatusChange(
+                                    tip.id,
+                                    tip.title,
+                                    reasonFor.status,
+                                    reasonText.trim(),
+                                  )
+                                }
+                                disabled={isProcessing || reasonText.trim().length < MIN_REASON}
+                                className="btn btn-sm btn-danger"
+                              >
+                                {isProcessing
+                                  ? "Sending…"
+                                  : reasonFor.status === "removed"
+                                    ? "Confirm take-down"
+                                    : "Confirm reject"}
+                              </button>
+                            </div>
+                          </div>
+                        </motion.div>
+                      ) : (
+                        <motion.div
+                          key="actions"
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 1 }}
+                          exit={{ opacity: 0 }}
+                          className="flex flex-wrap items-center justify-between gap-2"
+                        >
+                          <span className="font-mono text-2xs text-muted">
+                            #{tip.id.slice(0, 8)}
+                          </span>
+
+                          <div className="flex items-center gap-2">
+                            {/* Never-published tips get "reject"; live ones get
+                                "take down", which is a different thing and recorded
+                                separately so retractions stay auditable. */}
+                            {tip.status === "approved" ? (
+                              <button
+                                onClick={() => openReason(tip.id, "removed")}
+                                disabled={isProcessing}
+                                className="btn btn-sm btn-ghost"
+                              >
+                                ↩ Take down
+                              </button>
+                            ) : (
+                              tip.status !== "rejected" &&
+                              tip.status !== "removed" && (
+                                <button
+                                  onClick={() => openReason(tip.id, "rejected")}
+                                  disabled={isProcessing}
+                                  className="btn btn-sm btn-danger"
+                                >
+                                  ✕ Reject
+                                </button>
+                              )
+                            )}
+
+                            {tip.status !== "approved" && (
+                              <button
+                                onClick={() =>
+                                  handleStatusChange(tip.id, tip.title, "approved")
+                                }
+                                disabled={isProcessing}
+                                className="btn btn-sm btn-success"
+                              >
+                                {isProcessing ? "Approving…" : "✓ Approve"}
+                              </button>
+                            )}
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                </motion.article>
+              );
+            })}
+          </AnimatePresence>
+        </motion.div>
       )}
     </div>
   );

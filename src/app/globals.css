@@ -86,6 +86,14 @@
 
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+
+  /* Type scale. The floor is 11px — the app used to go down to 9px, which is
+     unreadable on a phone. Use these instead of text-[Npx]:
+       2xs 11 · xs 12 · sm 14 · md 15 · base 16 · lg 18 · xl 20 */
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+  --text-md: 0.9375rem;
+  --text-md--line-height: 1.6;
 }
 
 body {
@@ -338,11 +346,28 @@ body {
   background: rgba(177, 74, 255, 0.08);
 }
 
-/* Spectrum fill for rails, bars and underlines */
+/* Spectrum fill for rails, bars and underlines.
+   One-way loop with the first colour repeated at the end, like .gradient-text.
+   It used gradient-drift, which reverses halfway and reads as a wobble. */
 .spectrum-bg {
-  background: var(--spectrum);
-  background-size: 220% auto;
-  animation: gradient-drift 7s ease-in-out infinite;
+  background: linear-gradient(
+    100deg,
+    #ff3b5c,
+    #b14aff 25%,
+    #2f7bff 50%,
+    #22d3ee 75%,
+    #ff3b5c
+  );
+  background-size: 320% auto;
+  animation: badge-shift 12s linear infinite;
+}
+
+/* Horizontal scrollers (category row on phones) without a visible bar. */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 /* Card surface with a gradient hairline that lights up on hover */
@@ -475,42 +500,188 @@ body {
   color: var(--purple-light);
 }
 
-/* ── Form inputs ── */
-input,
-textarea,
-select {
-  background: var(--background);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  color: var(--foreground);
-  padding: 9px 12px;
-  font-size: 0.875rem;
-  transition:
-    border-color 0.18s ease,
-    box-shadow 0.18s ease,
-    background 0.18s ease;
-}
-input:hover,
-textarea:hover,
-select:hover {
-  border-color: var(--border-bright);
-}
-input:focus,
-textarea:focus,
-select:focus {
-  border-color: var(--purple);
-  background: var(--surface);
-  outline: none;
-  box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.18);
-}
-input::placeholder,
-textarea::placeholder {
-  color: var(--text-muted);
+/* ── Form inputs ──
+   In @layer base on purpose. Tailwind v4 puts utilities in a cascade layer,
+   and UNLAYERED CSS beats every layer regardless of specificity. When these
+   rules sat outside a layer, `pl-11` / `rounded-2xl` / `text-[15px]` on an
+   input were silently ignored — the search text ran under its own icon. */
+@layer base {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  textarea,
+  select {
+    background: var(--background);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--foreground);
+    padding: 10px 12px;
+    font-size: 0.875rem;
+    transition:
+      border-color 0.18s ease,
+      box-shadow 0.18s ease,
+      background 0.18s ease;
+  }
+  input:hover,
+  textarea:hover,
+  select:hover {
+    border-color: var(--border-bright);
+  }
+  input:focus,
+  textarea:focus,
+  select:focus {
+    border-color: var(--purple);
+    background: var(--surface);
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.18);
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--text-muted);
+  }
+  /* The native search clear button duplicates our own ✕. */
+  input[type="search"]::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+  }
+
+  select option {
+    background: var(--surface);
+    color: var(--foreground);
+  }
 }
 
-select option {
-  background: var(--surface);
-  color: var(--foreground);
+/* ============================================================
+   COMPONENT PRIMITIVES
+   One vocabulary for every control, so a button on the moderator queue looks
+   like a button in the tip form. Before this, each file hand-rolled its own
+   mix of chamfer / rounded / mono / sans at 9–11px.
+
+   Layered as `components` so any utility class can still override them.
+   ============================================================ */
+@layer components {
+  /* Section label — the ONE place uppercase mono tracking is used. */
+  .eyebrow {
+    font-family: var(--font-geist-mono), ui-monospace, monospace;
+    font-size: 0.6875rem;
+    line-height: 1rem;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    padding: 0.45rem 0.85rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.25rem;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color 0.18s ease,
+      border-color 0.18s ease,
+      color 0.18s ease,
+      box-shadow 0.25s ease,
+      transform 0.12s ease;
+  }
+  .btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  .btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.4;
+  }
+  .btn-sm {
+    padding: 0.3rem 0.65rem;
+    font-size: 0.75rem;
+    border-radius: 8px;
+  }
+  .btn-lg {
+    padding: 0.7rem 1.1rem;
+    font-size: 0.875rem;
+    border-radius: 12px;
+  }
+
+  .btn-ghost {
+    background: rgba(14, 13, 20, 0.6);
+    border-color: var(--border);
+    color: var(--text-secondary);
+  }
+  .btn-ghost:hover:not(:disabled) {
+    border-color: var(--border-bright);
+    color: var(--foreground);
+    background: var(--surface-2);
+  }
+
+  /* Primary = the spectrum. Reserved for the single main action on a screen. */
+  .btn-primary {
+    background: var(--spectrum);
+    background-size: 160% auto;
+    background-position: 0% 50%;
+    color: #07060b;
+    font-weight: 700;
+    box-shadow: 0 8px 24px -12px rgba(177, 74, 255, 0.7);
+    transition:
+      background-position 0.5s ease,
+      box-shadow 0.25s ease,
+      transform 0.12s ease;
+  }
+  .btn-primary:hover:not(:disabled) {
+    background-position: 100% 50%;
+    box-shadow: 0 10px 30px -10px rgba(177, 74, 255, 0.9);
+  }
+
+  .btn-success {
+    background: rgba(43, 217, 107, 0.12);
+    border-color: rgba(43, 217, 107, 0.45);
+    color: var(--green);
+  }
+  .btn-success:hover:not(:disabled) {
+    background: rgba(43, 217, 107, 0.2);
+    box-shadow: 0 0 22px -8px var(--green);
+  }
+
+  .btn-danger {
+    background: rgba(255, 59, 92, 0.1);
+    border-color: rgba(255, 59, 92, 0.45);
+    color: var(--red-light);
+  }
+  .btn-danger:hover:not(:disabled) {
+    background: rgba(255, 59, 92, 0.18);
+    box-shadow: 0 0 22px -8px var(--red);
+  }
+
+  /* Small inline label: status, tier, role. */
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    border-radius: 999px;
+    padding: 0.1rem 0.5rem;
+    font-size: 0.6875rem;
+    line-height: 1rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .kbd {
+    display: inline-grid;
+    place-items: center;
+    min-width: 1.35rem;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    border-bottom-width: 2px;
+    background: var(--surface-2);
+    padding: 0 0.35rem;
+    font-family: var(--font-geist-mono), ui-monospace, monospace;
+    font-size: 0.6875rem;
+    line-height: 1.15rem;
+    color: var(--text-muted);
+  }
 }
 
 /* ── Leaflet campus map ── */

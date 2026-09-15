@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { useToast } from "./toast";
 
 interface VoteButtonsProps {
   tipId: string;
   initialScore: number;
-  /** "row" for the compact card variant, "column" for the modal. */
+  /** "row" for the modal footer, "column" for the card rail. */
   layout?: "row" | "column";
 }
 
@@ -26,6 +27,19 @@ function getVoterKey(): string {
     // Private mode / storage blocked — votes just won't persist across reloads.
     return crypto.randomUUID();
   }
+}
+
+function Arrow({ down = false }: { down?: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      aria-hidden
+      className={`h-4 w-4 ${down ? "rotate-180" : ""}`}
+      fill="currentColor"
+    >
+      <path d="M8 3.2c.3 0 .6.14.8.38l4.3 5.2c.5.62.06 1.55-.74 1.55H10v2.5c0 .53-.43.97-.97.97H6.97A.97.97 0 0 1 6 12.83v-2.5H3.64c-.8 0-1.24-.93-.74-1.55l4.3-5.2c.2-.24.5-.38.8-.38Z" />
+    </svg>
+  );
 }
 
 export function VoteButtons({
@@ -105,45 +119,64 @@ export function VoteButtons({
   }
 
   const column = layout === "column";
+  const tone =
+    myVote === 1 ? "text-green" : myVote === -1 ? "text-red-light" : "text-secondary";
 
   return (
     <div
-      className={`flex items-center ${column ? "flex-col gap-0.5" : "gap-1"}`}
+      className={`flex items-center rounded-full border transition-colors duration-300 ${
+        column ? "flex-col px-0.5 py-1" : "gap-0.5 px-1"
+      } ${
+        myVote === 1
+          ? "border-green/35 bg-green/[0.07]"
+          : myVote === -1
+            ? "border-red/35 bg-red/[0.07]"
+            : "border-border/70 bg-surface-2/40"
+      }`}
       onClick={(e) => e.stopPropagation()}
     >
-      <button
+      <motion.button
+        whileTap={{ scale: 0.8, y: -2 }}
         onClick={(e) => vote(1, e)}
         aria-label="Upvote"
         aria-pressed={myVote === 1}
-        className={`cursor-pointer rounded px-1 leading-none transition-all duration-150 active:scale-90 ${
-          myVote === 1
-            ? "text-green"
-            : "text-muted hover:bg-surface-2 hover:text-green"
+        className={`grid h-7 w-7 cursor-pointer place-items-center rounded-full transition-colors ${
+          myVote === 1 ? "text-green" : "text-muted hover:bg-green/10 hover:text-green"
         }`}
       >
-        ▲
-      </button>
+        <Arrow />
+      </motion.button>
 
+      {/* The number rolls in the direction of the vote. */}
       <span
-        className={`min-w-[1.5rem] text-center font-mono text-[11px] font-bold tabular-nums transition-colors ${
-          myVote === 1 ? "text-green" : myVote === -1 ? "text-red-light" : "text-secondary"
-        }`}
+        className={`relative grid h-5 min-w-[1.75rem] place-items-center overflow-hidden text-[13px] font-bold tabular-nums ${tone}`}
       >
-        {score}
+        <AnimatePresence mode="popLayout" initial={false}>
+          <motion.span
+            key={score}
+            initial={{ y: myVote === -1 ? -12 : 12, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: myVote === -1 ? 12 : -12, opacity: 0 }}
+            transition={{ type: "spring", damping: 22, stiffness: 420 }}
+          >
+            {score}
+          </motion.span>
+        </AnimatePresence>
       </span>
 
-      <button
+      <motion.button
+        whileTap={{ scale: 0.8, y: 2 }}
         onClick={(e) => vote(-1, e)}
         aria-label="Downvote"
         aria-pressed={myVote === -1}
-        className={`cursor-pointer rounded px-1 leading-none transition-all duration-150 active:scale-90 ${
+        className={`grid h-7 w-7 cursor-pointer place-items-center rounded-full transition-colors ${
           myVote === -1
             ? "text-red-light"
-            : "text-muted hover:bg-surface-2 hover:text-red-light"
+            : "text-muted hover:bg-red/10 hover:text-red-light"
         }`}
       >
-        ▼
-      </button>
+        <Arrow down />
+      </motion.button>
     </div>
   );
 }

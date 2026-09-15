@@ -135,19 +135,46 @@ The pass that followed:
   nothing without a designer. The design canvas creates mockups; use that to
   compare layouts before coding.
 
+### The design system (second pass, same day)
+
+Use these instead of hand-rolling styles — that hand-rolling is what made the
+app inconsistent in the first place.
+
+- **`globals.css` → `@layer components`:** `.eyebrow` (the ONLY uppercase-mono
+  label style), `.btn` + `.btn-ghost / -primary / -success / -danger` +
+  `.btn-sm / -lg`, `.chip`, `.kbd`.
+- **Type scale:** `text-2xs` (11px, the floor — never go below it) and
+  `text-md` (15px, body copy) are added to Tailwind's defaults.
+- **`<Segmented>`** (`src/components/segmented.tsx`) — the one toggle for view
+  mode, sort, moderator tabs and queue filters. The active pill slides via a
+  shared `layoutId`; give each instance a unique `id`.
+- **`.chamfer` is retired from controls.** It survives in CSS but nothing new
+  should use it; mixing cut corners with rounded pills looked unplanned.
+
+**Trap fixed in this pass:** the global `input` styles were *unlayered* CSS,
+which in Tailwind v4 beats every utility class. The search box's `pl-11`,
+`rounded-2xl` and font size were silently ignored. They now live in
+`@layer base`. Any new global element styling must go in a layer too.
+
+What changed screen by screen: moderator queue rebuilt (tip left, AI verdict
+right with an animated similarity ring, status tabs with live counts, quick
+reason chips, toasts instead of `alert()`); role admin became a form + a
+searchable account list where clicking a row loads it into the form; tip
+modal, tip form, vote pill (number rolls on vote), author avatars, toasts, map
+toolbar and welcome screen all moved onto the primitives; sidebar explainer
+collapses for returning visitors; empty states distinguish "nothing matches
+your filters" from "nothing exists yet". On phones the ticker hides, the brand
+shortens to MFG and the category pills become one swipeable row.
+
+Verified at 375px: no horizontal overflow, first tip above the fold.
+
 ### Highest-leverage next targets
 
-1. **Moderator queue** — built fast, never had a design pass, and is the densest
-   screen in the app.
-2. **Mobile** — only spot-checked at 375px. The new card layout and the sidebar
-   stacking are untested on a phone.
-3. **Type scale** — sizes are still ad hoc (`text-[10px]`, `[11px]`, `[13px]`…).
-   A defined scale in `globals.css` would make the whole app feel more
-   deliberate.
-4. **The sidebar "How moderation works" panel** — static explainer shown on
-   every visit. Candidate for collapsing, like the hero.
-5. **Empty states** — the three campuses with no data, and a category with zero
-   tips, are functional but plain.
+1. **The moderator queue and roles tab need a signed-in click-through.** They
+   pass lint, types and build, but the local browser session isn't a
+   moderator, so their rendering hasn't been seen with real data.
+2. **Empty campuses** — Chennai / AP / Bhopal say "Coming later" and are
+   disabled. Fine for the PoC; a waitlist would be the next step if wanted.
 
 ### Verifying visual changes
 

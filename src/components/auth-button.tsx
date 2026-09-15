@@ -35,6 +35,10 @@ function GoogleGlyph() {
   );
 }
 
+function capitalizeRole(role: string) {
+  return role.charAt(0).toUpperCase() + role.slice(1);
+}
+
 export function AuthButton({ viewer, onSignIn, onSignOut }: AuthButtonProps) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -58,9 +62,11 @@ export function AuthButton({ viewer, onSignIn, onSignOut }: AuthButtonProps) {
           }
         }}
         disabled={busy}
-        className="chamfer flex cursor-pointer items-center gap-2 border border-border bg-surface/80 px-3 py-1.5 font-mono text-[11px] text-foreground transition-all hover:border-border-bright active:scale-95 disabled:opacity-60"
+        className="btn btn-sm btn-ghost rounded-full pl-2 text-foreground"
       >
-        <GoogleGlyph />
+        <span className="grid h-5 w-5 place-items-center rounded-full bg-white">
+          <GoogleGlyph />
+        </span>
         {busy ? "Redirecting…" : "Sign in"}
       </button>
     );
@@ -74,18 +80,21 @@ export function AuthButton({ viewer, onSignIn, onSignOut }: AuthButtonProps) {
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-haspopup="menu"
-        className="flex cursor-pointer items-center gap-2 rounded-md border border-border bg-surface/80 px-2 py-1 transition-colors hover:border-border-bright"
+        className={`flex cursor-pointer items-center gap-2 rounded-full border bg-surface/80 py-1 pl-1 pr-2.5 transition-colors hover:border-border-bright ${
+          open ? "border-border-bright" : "border-border"
+        }`}
       >
         {viewer.avatarUrl ? (
           /* eslint-disable-next-line @next/next/no-img-element */
           <img
             src={viewer.avatarUrl}
             alt=""
-            className="h-5 w-5 rounded-full object-cover"
+            referrerPolicy="no-referrer"
+            className="h-6 w-6 rounded-full object-cover"
           />
         ) : (
           <span
-            className="grid h-5 w-5 place-items-center rounded-full font-mono text-[9px] font-bold"
+            className="grid h-6 w-6 place-items-center rounded-full text-2xs font-bold"
             style={{ background: `${tier.color}22`, color: tier.color }}
             aria-hidden
           >
@@ -93,7 +102,7 @@ export function AuthButton({ viewer, onSignIn, onSignOut }: AuthButtonProps) {
           </span>
         )}
 
-        <span className="max-w-[9rem] truncate font-mono text-[11px] text-secondary">
+        <span className="hidden max-w-[9rem] truncate text-xs font-medium text-secondary sm:inline">
           {viewer.name}
         </span>
 
@@ -135,26 +144,40 @@ export function AuthButton({ viewer, onSignIn, onSignOut }: AuthButtonProps) {
               // .glass is 66% opaque, which is fine for panels sitting on the
               // page but unreadable for a menu floating over content. Menus
               // need to be near-solid: legibility beats the effect.
-              className="glass absolute right-0 z-50 mt-2 w-60 overflow-hidden p-3 shadow-2xl"
+              className="glass absolute right-0 z-50 mt-2 w-64 origin-top-right overflow-hidden rounded-2xl shadow-2xl"
               style={{ background: "rgba(10, 9, 16, 0.98)" }}
             >
-              <p className="truncate text-[13px] font-semibold">{viewer.name}</p>
-              <p className="mt-0.5 font-mono text-[10px] text-muted">
-                <span style={{ color: tier.color }}>{tier.label}</span>
-                {" · "}
-                {viewer.approvedCount} approved · {viewer.karma} karma
-              </p>
+              <div className="p-4">
+                <p className="truncate text-sm font-semibold">{viewer.name}</p>
+                <p className="mt-0.5 text-xs text-muted">
+                  {viewer.role === "head_developer" ? "Head developer" : capitalizeRole(viewer.role)}
+                </p>
 
-              <p className="mt-2 font-mono text-[10px] text-muted">
-                role: <span className="text-secondary">{viewer.role}</span>
-              </p>
+                <div className="mt-3 grid grid-cols-3 gap-1.5 text-center">
+                  {[
+                    { label: "Tier", value: tier.label, color: tier.color },
+                    { label: "Approved", value: viewer.approvedCount },
+                    { label: "Karma", value: viewer.karma },
+                  ].map((s) => (
+                    <div key={s.label} className="rounded-lg bg-surface-2/70 px-1 py-2">
+                      <p
+                        className="truncate text-xs font-bold tabular-nums"
+                        style={s.color ? { color: s.color } : undefined}
+                      >
+                        {s.value}
+                      </p>
+                      <p className="mt-0.5 text-[10px] text-muted">{s.label}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
 
               <button
                 onClick={async () => {
                   setOpen(false);
                   await onSignOut();
                 }}
-                className="chamfer mt-3 w-full cursor-pointer border border-border px-2.5 py-1.5 font-mono text-[11px] text-muted transition-colors hover:border-border-bright hover:text-foreground active:scale-95"
+                className="w-full cursor-pointer border-t border-border/70 px-4 py-2.5 text-left text-[13px] text-muted transition-colors hover:bg-surface-2/60 hover:text-foreground"
               >
                 Sign out
               </button>

@@ -83,8 +83,9 @@ export function Welcome({ onSelect }: WelcomeProps) {
         animate={{ y: 0, opacity: 1 }}
         transition={{ ...SPRING, delay: 0.05 }}
       >
-        <p className="mb-3 font-mono text-[10px] uppercase tracking-[0.35em] text-muted">
-          <span className="text-purple">◆</span> Crowdsourced · unofficial · honest
+        <p className="eyebrow mb-4 inline-flex items-center gap-2 rounded-full border border-border bg-surface/60 px-3 py-1 backdrop-blur">
+          <span className="h-1.5 w-1.5 animate-glow-pulse rounded-full bg-purple" />
+          Crowdsourced · unofficial · honest
         </p>
 
         {/* layoutId pairs with the header brand, so this headline physically
@@ -92,13 +93,13 @@ export function Welcome({ onSelect }: WelcomeProps) {
         <motion.h1
           layoutId="brand-mark"
           transition={SPRING}
-          className="gradient-text text-4xl font-black leading-[1.05] tracking-tight sm:text-6xl"
+          className="gradient-text text-5xl font-black leading-[1.02] tracking-tighter sm:text-7xl"
         >
           MEGA FRESHERS&apos; GUIDE
         </motion.h1>
 
         <motion.p
-          className="mx-auto mt-5 max-w-xl text-sm leading-relaxed text-secondary sm:text-base"
+          className="mx-auto mt-6 max-w-xl text-base leading-relaxed text-secondary sm:text-lg"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.2 }}
@@ -109,7 +110,7 @@ export function Welcome({ onSelect }: WelcomeProps) {
       </motion.div>
 
       <motion.p
-        className="mt-12 mb-5 font-mono text-[11px] uppercase tracking-[0.25em] text-muted"
+        className="eyebrow mb-5 mt-14"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ delay: 0.3 }}
@@ -154,22 +155,19 @@ export function Welcome({ onSelect }: WelcomeProps) {
 
               <div className="min-w-0 flex-1">
                 <p className="text-base font-bold leading-tight">{college.name}</p>
-                <p className="mt-0.5 font-mono text-[10px] text-muted">
-                  {college.place}
-                </p>
+                <p className="mt-0.5 text-xs text-muted">{college.place}</p>
               </div>
 
               {college.available ? (
                 <span
-                  className="shrink-0 font-mono text-[10px] uppercase tracking-wider transition-transform duration-300 group-hover:translate-x-1"
-                  style={{ color: college.accent }}
+                  className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm transition-transform duration-300 group-hover:translate-x-1"
+                  style={{ color: college.accent, background: `${college.accent}1f` }}
+                  aria-hidden
                 >
-                  Enter →
+                  →
                 </span>
               ) : (
-                <span className="shrink-0 rounded border border-border bg-surface-2 px-2 py-0.5 font-mono text-[9px] uppercase tracking-wider text-muted">
-                  No data yet
-                </span>
+                <span className="chip shrink-0 bg-surface-3 text-muted">Coming later</span>
               )}
             </div>
           </motion.button>
@@ -177,7 +175,7 @@ export function Welcome({ onSelect }: WelcomeProps) {
       </div>
 
       <motion.p
-        className="mt-10 max-w-md text-center font-mono text-[10px] leading-relaxed text-muted/80"
+        className="mt-10 max-w-md text-center text-xs leading-relaxed text-muted"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ delay: 0.7 }}

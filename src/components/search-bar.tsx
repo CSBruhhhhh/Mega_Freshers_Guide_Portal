@@ -103,7 +103,7 @@ export function SearchBar({ value, onChange, resultCount }: SearchBarProps) {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="hidden rounded-md border border-border bg-surface-2 px-2 py-0.5 font-mono text-muted sm:inline-block"
+              className="kbd hidden sm:inline-grid"
             >
               /
             </motion.kbd>
