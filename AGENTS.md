@@ -1,77 +1,102 @@
-# Project Conventions — Mega Freshers' Guide Portal
+# Mega Freshers' Guide Portal
 
-> Claude Code reads this file automatically at session start.
-> Antigravity reads AGENTS.md (identical content). Keep both in sync.
+Read this first. It is the current state of the project as of **15 Sep 2026**.
+`HANDOFF.md` has the fuller story, the gotchas, and what is still outstanding.
 
-## Project Overview
-A crowdsourced platform where VIT seniors submit informal campus tips that official docs skip. Freshers consume tips; moderators review AI-flagged duplicates/conflicts.
+## What this is
+
+A crowdsourced platform where VIT seniors post informal campus tips that
+official docs skip. Submitted tips are screened by an LLM for duplicates and
+contradictions, then approved or rejected by a human moderator.
+
+**It is a proof of concept built for DevJams, not a product with real users.**
+That framing matters: don't over-engineer for scale, and don't assume there is
+a support burden. The OAuth app is deliberately left in Google's *Testing* mode
+(100-user whitelist) rather than published.
+
+**Live:** https://mega-freshers-guide-portal.vercel.app
+**Repo:** https://github.com/CSBruhhhhh/Mega_Freshers_Guide_Portal (private, branch `main`)
 
 ## Stack
-- **Frontend**: Next.js 16 (App Router, TypeScript, Tailwind CSS, `src/` dir, `@/*` → `./src/*`)
-- **Database**: Supabase (PostgreSQL)
-- **AI Moderation**: LLM API call (provider TBD — likely Gemini or Claude)
-- **Aesthetic**: **Black + purple + blue + red** (amber is RETIRED as of 2026-09-14 — user
-  changed the palette; do not reintroduce amber anywhere). Dense, information-rich,
-  monospace metadata, animation- and interaction-heavy. Visual reference: the VIT fest
-  sites `devjams.dscvit.com` and `gravitas.vit.ac.in` — kinetic background marquee,
-  glass panels with bevel highlights, chamfered "cyber" buttons, HUD corner brackets,
-  staggered entry animations, glow-on-hover.
-  Palette tokens live in `src/app/globals.css`; use `purple`/`blue`/`red` utilities.
 
-## Coordination Rules
-1. **TASKS.md is the shared task board.** Read it before starting work. Claim tasks, check them off, add new ones.
-2. **Git commits are status updates.** Write descriptive commit messages so the other tool (and the user) can see what changed.
-3. **Don't touch the other tool's lanes without flagging it.** If you need to modify something owned by the other, add a note in TASKS.md first.
-4. **Schema source of truth**: Whichever SQL actually runs in the Supabase dashboard is canonical. If you wrote it, great. If the other tool's version ran, defer to it.
+- Next.js 16 (App Router, TypeScript, Tailwind v4, `src/` dir, `@/*` → `./src/*`)
+- Supabase — Postgres + Auth (Google OAuth) + Storage
+- Google Gemini (`gemini-3.6-flash`) for moderation, called over REST, no SDK
+- Framer Motion for the shared-layout morphs
+- Leaflet is NOT used any more — it was removed when the map became a static SVG
 
-## Ownership Lanes
-> **Updated 2026-09-14** — the user moved the frontend lane to Claude Code for the
-> palette/animation overhaul. Antigravity: do not restyle components right now, you'll
-> collide. Check `git log` and this table before claiming UI work.
+## Working on the app
 
-| Lane | Owner |
-|------|-------|
-| Next.js scaffold, Supabase client, CRUD | Claude Code |
-| Backend / AI moderation pipeline | Claude Code |
-| **Frontend + design system (overhaul in progress)** | **Claude Code** |
-| Docs, task board, coordination files | Antigravity |
-| Google API integrations | Antigravity |
-
-## Code Style
-- TypeScript strict mode
-- Functional components only (no class components)
-- Use `async/await`, never raw `.then()` chains
-- Tailwind for styling — no CSS modules unless necessary
-- File naming: `kebab-case` for files, `PascalCase` for components
-- Supabase client: single shared instance from `src/lib/supabase.ts`
-- Supabase anon key is meant to be public (RLS enforces access) so it's fine as `NEXT_PUBLIC_`; a service-role key, if one is ever needed server-side, must NOT get that prefix
-
-## File Structure (actual)
+```bash
+npm run dev      # http://localhost:3000 — dies when the terminal closes
+npm run lint     # ALWAYS run this; `next build` does NOT run ESLint
+npm run build    # type-check + build
 ```
-mega-freshers-guide-portal/
-├── src/
-│   ├── app/              # Next.js App Router pages
-│   │   ├── layout.tsx
-│   │   ├── page.tsx
-│   │   └── api/tips/route.ts   # Tip CRUD (GET/POST)
-│   ├── components/       # Reusable UI components (Milestone 2+)
-│   ├── lib/
-│   │   └── supabase.ts   # Supabase client singleton
-│   └── types/
-│       └── database.ts   # TypeScript types matching DB schema
-├── supabase/
-│   └── schema.sql        # Final schema — run this in the Supabase SQL editor
-├── docs/
-│   └── schema-draft.sql  # Antigravity's original proposal (superseded, kept for history)
-├── TASKS.md
-├── CLAUDE.md
-├── AGENTS.md
-├── .env.local.example    # Template — copy to .env.local and fill in real values
-└── .env.local            # Real Supabase credentials (gitignored, never commit)
+
+**`next build` passing does not mean lint passes.** Both are required before
+saying something is done.
+
+## Non-obvious rules, learned the hard way
+
+1. **Verify the end state, never the return value.** A Postgres `UPDATE` that
+   matches zero rows returns success. A PostgREST `PATCH` blocked by RLS
+   returns `204`. Use `Prefer: return=representation` or a follow-up `SELECT`.
+2. **Never use `requestAnimationFrame` to bootstrap state.** It does not fire in
+   hidden tabs, which once left the whole app stuck on "Loading…". Use
+   `setTimeout(fn, 0)`. rAF is only for real animation loops.
+3. **The SQL editor bypasses RLS policies but NOT triggers.** This made
+   bootstrapping the first moderator impossible until `protect_profile_role()`
+   learned to skip its guard when `auth.uid()` is null.
+4. **`security definer` functions must re-check the caller inside.** They run
+   with the owner's rights; an unguarded one is privilege escalation.
+5. **Keep `src/types/database.ts` in step with migrations.** It is hand-written.
+   Adding a column or RPC in SQL without updating it produces confusing errors.
+6. **Don't write campus facts from model knowledge.** An earlier pass invented
+   PRP's location and departments. Cite an official vit.ac.in page, use OSM
+   data, or leave it to crowdsourced tips. Unsourced content renders as
+   "map data only".
+7. Give the user **SQL to paste**, never a filename — they once pasted
+   `supabase/003_votes.sql` into the editor as if it were a statement.
+
+## Security model
+
+Authentication is Google via Supabase. Authorisation is `profiles.role`,
+enforced by **RLS in Postgres** — route-handler checks exist only to return
+tidy 401/403s.
+
 ```
+fresher / senior  <  moderator  <  head_developer
+```
+
+- Any signed-in user can post. The fresher/senior split is currently cosmetic.
+- Moderators approve / reject / take down. A written reason is **required**.
+- Only head developers change roles, via the `set_user_role` RPC.
+- Reputation comes from **approved** tips; a takedown retracts it.
+
+Verified from outside the app: anon insert → `42501`, anon update → 0 rows.
+
+## Migrations
+
+`supabase/` holds `schema.sql` then `002`–`009`, all applied. They are
+idempotent. There is no migration runner — the user pastes them into the
+Supabase SQL editor by hand.
+
+Note `008` and `009` fix bugs introduced by `006`; read their headers before
+touching the trigger functions.
+
+## Conventions
+
+- TypeScript strict, functional components, `async/await`
+- `kebab-case` files, `PascalCase` components
+- Palette is **black + purple + blue + red** (`globals.css`). Amber is retired —
+  do not reintroduce it.
+- Comments explain *why*, not *what*, and flag traps rather than narrate code.
 
 ## Don't
-- Don't commit `.env.local` or any secrets
-- Don't install packages without noting it in TASKS.md
-- Don't change the schema without updating `types/database.ts` to match
-- Don't build full UI in Milestone 1 — bare minimum test page only
+
+- Don't commit `.env.local` (gitignored; verified never to have been committed)
+- Don't strip `Co-Authored-By: Claude` trailers — the user uses them to tell
+  their work from AI-assisted work
+- Don't put `NEXT_PUBLIC_` on `GEMINI_API_KEY`; that would ship it to browsers
+- Don't make `public/vit-campus-map.png` public — it is VIT's artwork, fine in
+  a private repo, not for redistribution

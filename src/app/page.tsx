@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
   CATEGORIES,
   type Category,
@@ -489,8 +490,21 @@ function Portal() {
         <div className="spectrum-bg h-px w-full opacity-50" />
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-5 font-mono text-[10px] text-muted">
           <span>MEGA FRESHERS&apos; GUIDE — built by seniors, for freshers</span>
-          <span className="text-muted/70">
-            crowdsourced campus intel · not affiliated with VIT administration
+
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted/70">
+            <Link
+              href="/privacy"
+              className="underline decoration-dotted transition-colors hover:text-secondary"
+            >
+              Privacy
+            </Link>
+            <Link
+              href="/terms"
+              className="underline decoration-dotted transition-colors hover:text-secondary"
+            >
+              Terms
+            </Link>
+            <span>not affiliated with VIT administration</span>
           </span>
         </div>
       </footer>
