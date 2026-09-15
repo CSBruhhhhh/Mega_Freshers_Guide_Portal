@@ -41,10 +41,11 @@ export function VoteButtons({
   // Restore this browser's previous vote after mount (localStorage isn't
   // available during SSR, so reading it here avoids a hydration mismatch).
   useEffect(() => {
-    // Deferred a frame so the read lands as an update from an external store
-    // rather than a synchronous setState in the effect body (which would
-    // cascade a second render on mount for every card in the feed).
-    const frame = requestAnimationFrame(() => {
+    // Deferred so the read lands as an update from an external store rather
+    // than a synchronous setState in the effect body (which would cascade a
+    // second render on mount for every card). setTimeout not rAF — rAF is
+    // paused in hidden tabs.
+    const timer = setTimeout(() => {
       try {
         const stored = localStorage.getItem(VOTE_STORAGE_PREFIX + tipId);
         if (stored === "1" || stored === "-1") {
@@ -53,9 +54,9 @@ export function VoteButtons({
       } catch {
         /* storage unavailable — start unvoted */
       }
-    });
+    }, 0);
 
-    return () => cancelAnimationFrame(frame);
+    return () => clearTimeout(timer);
   }, [tipId]);
 
   async function vote(direction: 1 | -1, e: React.MouseEvent) {

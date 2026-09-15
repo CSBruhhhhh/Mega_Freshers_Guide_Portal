@@ -199,6 +199,16 @@ body {
   }
 }
 
+@keyframes badge-shift {
+  from {
+    background-position: 0% 50%;
+  }
+  to {
+    /* Matches background-size so the gradient wraps seamlessly. */
+    background-position: 320% 50%;
+  }
+}
+
 @keyframes marquee {
   from {
     transform: translateX(0);
@@ -276,14 +286,56 @@ body {
   transform: none;
 }
 
-/* Spectrum text — the DevJams sweep, drifting continuously */
+/* Spectrum text — a continuous one-way sweep, like the dev badge.
+   Repeating the first colour at the end makes the wrap seamless, so the loop
+   has no visible jump. Slower than the badge because the travel distance is
+   much larger on a headline; the same 3.2s would be distracting. */
 .gradient-text {
-  background: var(--spectrum);
-  background-size: 220% auto;
+  background: linear-gradient(
+    100deg,
+    #ff3b5c,
+    #ff4fd8 16%,
+    #b14aff 34%,
+    #2f7bff 56%,
+    #22d3ee 76%,
+    #2bd96b 88%,
+    #ff3b5c
+  );
+  background-size: 320% auto;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  animation: gradient-drift 7s ease-in-out infinite;
+  animation: badge-shift 8s linear infinite;
+}
+
+/* Animated badge fill for the head-developer chip.
+   Wider background-size and a linear loop than .spectrum-bg, so the colour
+   travel is obvious at ~30px wide — a subtle drift reads as static at this
+   size. The glow separates it from the flat MOD chip beside it. */
+.dev-badge {
+  /* Clipped to the glyphs, same technique as .gradient-text — the colour runs
+     through the letters rather than sitting behind them as a solid block. */
+  background: linear-gradient(
+    100deg,
+    #ff3b5c,
+    #ff4fd8 18%,
+    #b14aff 38%,
+    #2f7bff 58%,
+    #22d3ee 78%,
+    #2bd96b 90%,
+    #ff3b5c
+  );
+  background-size: 320% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: badge-shift 3.2s linear infinite;
+}
+
+/* The chip around it stays a quiet outline so the letters carry the colour. */
+.dev-badge-chip {
+  border: 1px solid rgba(177, 74, 255, 0.45);
+  background: rgba(177, 74, 255, 0.08);
 }
 
 /* Spectrum fill for rails, bars and underlines */

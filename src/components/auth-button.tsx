@@ -97,10 +97,21 @@ export function AuthButton({ viewer, onSignIn, onSignOut }: AuthButtonProps) {
           {viewer.name}
         </span>
 
-        {viewer.isModerator && (
-          <span className="rounded bg-red/15 px-1 py-px font-mono text-[9px] font-bold uppercase tracking-wider text-red-light">
-            mod
+        {/* One badge, not two — a head developer already counts as a moderator,
+            so showing both would be noise. Highest role wins, and DEV gets the
+            spectrum fill to read as the tier above MOD. */}
+        {viewer.isHeadDeveloper ? (
+          <span className="dev-badge-chip rounded px-1.5 py-px">
+            <span className="dev-badge font-mono text-[9px] font-bold uppercase tracking-wider">
+              dev
+            </span>
           </span>
+        ) : (
+          viewer.isModerator && (
+            <span className="rounded bg-red/15 px-1 py-px font-mono text-[9px] font-bold uppercase tracking-wider text-red-light">
+              mod
+            </span>
+          )
         )}
       </button>
 

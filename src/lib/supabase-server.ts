@@ -49,6 +49,7 @@ export type Viewer = {
   name: string;
   role: Role;
   isModerator: boolean;
+  isHeadDeveloper: boolean;
 };
 
 /**
@@ -83,6 +84,9 @@ export async function getViewer(): Promise<Viewer | null> {
     profileId: profile.id,
     name: profile.name,
     role: profile.role,
-    isModerator: profile.role === "moderator",
+    // A head developer inherits moderator powers, matching is_moderator() in SQL.
+    isModerator:
+      profile.role === "moderator" || profile.role === "head_developer",
+    isHeadDeveloper: profile.role === "head_developer",
   };
 }

@@ -10,6 +10,7 @@ export type Viewer = {
   name: string;
   role: Role;
   isModerator: boolean;
+  isHeadDeveloper: boolean;
   avatarUrl?: string | null;
   approvedCount: number;
   karma: number;
@@ -63,7 +64,9 @@ export function useViewer(): State {
       profileId: profile.id,
       name: profile.name,
       role: profile.role,
-      isModerator: profile.role === "moderator",
+      isModerator:
+        profile.role === "moderator" || profile.role === "head_developer",
+      isHeadDeveloper: profile.role === "head_developer",
       avatarUrl:
         (user.user_metadata?.avatar_url as string | undefined) ?? null,
       approvedCount: profile.approved_count ?? 0,
@@ -72,11 +75,13 @@ export function useViewer(): State {
   }, []);
 
   useEffect(() => {
-    // Deferred a frame so the first setState lands as an external-store update
-    // rather than synchronously inside the effect body.
-    const frame = requestAnimationFrame(() => {
+    // Deferred so the first setState lands as an external-store update rather
+    // than synchronously inside the effect body. setTimeout rather than
+    // requestAnimationFrame, which never fires in a backgrounded tab — that
+    // would leave the session unresolved and the user apparently signed out.
+    const timer = setTimeout(() => {
       load();
-    });
+    }, 0);
 
     const supabase = getBrowserSupabase();
     const {
@@ -86,7 +91,7 @@ export function useViewer(): State {
     });
 
     return () => {
-      cancelAnimationFrame(frame);
+      clearTimeout(timer);
       subscription.unsubscribe();
     };
   }, [load]);

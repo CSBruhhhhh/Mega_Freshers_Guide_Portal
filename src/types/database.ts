@@ -13,7 +13,9 @@ export type Category = (typeof CATEGORIES)[number];
 // stale. Keeping them distinct makes retractions auditable.
 export type TipStatus = "pending" | "approved" | "rejected" | "removed";
 
-export type Role = "fresher" | "senior" | "moderator";
+// head_developer sits above moderator and is the only role that can grant
+// roles to others (enforced by protect_profile_role + set_user_role).
+export type Role = "fresher" | "senior" | "moderator" | "head_developer";
 
 export type MediaType = "image" | "video";
 
@@ -155,7 +157,25 @@ export type Database = {
       };
     };
     Views: Record<string, never>;
-    Functions: Record<string, never>;
+    // Security-definer routines from migration 009. Declared here so
+    // supabase.rpc() can type-check its arguments — without this the client
+    // infers `undefined` and rejects any payload.
+    Functions: {
+      set_user_role: {
+        Args: { target_email: string; new_role: string };
+        Returns: { email: string; name: string; role: Role }[];
+      };
+      list_accounts: {
+        Args: Record<string, never>;
+        Returns: {
+          email: string;
+          name: string;
+          role: Role;
+          approved_count: number;
+          karma: number;
+        }[];
+      };
+    };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;
   };

@@ -18,6 +18,7 @@ import { TipModal } from "@/components/tip-modal";
 import { ToastProvider } from "@/components/toast";
 import { Welcome, COLLEGES, type College } from "@/components/welcome";
 import { useViewer } from "@/lib/use-viewer";
+import { AdminRoles } from "@/components/admin-roles";
 import { AnimatePresence, motion } from "framer-motion";
 import { CampusMap } from "@/components/campus-map";
 
@@ -37,7 +38,9 @@ function Portal() {
   const [activeCategory, setActiveCategory] = useState<Category | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [approvedOnly, setApprovedOnly] = useState(false);
-  const [moderatorTab, setModeratorTab] = useState<"queue" | "feed">("queue");
+  const [moderatorTab, setModeratorTab] = useState<"queue" | "feed" | "roles">(
+    "queue",
+  );
   const [reloadCount, setReloadCount] = useState(0);
   // Votes only mean something if they can reorder the feed.
   const [sort, setSort] = useState<"top" | "new">("top");
@@ -53,7 +56,9 @@ function Portal() {
   // frame so this reads as an external-store update rather than a synchronous
   // setState in the effect body.
   useEffect(() => {
-    const frame = requestAnimationFrame(() => {
+    // setTimeout, not requestAnimationFrame: rAF never fires in a hidden or
+    // backgrounded tab, so the page would sit on "Loading…" indefinitely.
+    const timer = setTimeout(() => {
       try {
         const saved = localStorage.getItem("mfg:college");
         setCollege(COLLEGES.find((c) => c.id === saved) ?? null);
@@ -62,8 +67,8 @@ function Portal() {
       } catch {
         setCollege(null);
       }
-    });
-    return () => cancelAnimationFrame(frame);
+    }, 0);
+    return () => clearTimeout(timer);
   }, []);
 
   function chooseCollege(next: College) {
@@ -165,7 +170,11 @@ function Portal() {
   // and is enforced by RLS — the UI hiding the button is only a convenience.
   const canSubmit = Boolean(viewer);
   const isModerator = viewer?.isModerator ?? false;
+  const isHeadDeveloper = viewer?.isHeadDeveloper ?? false;
   const showQueue = isModerator && moderatorTab === "queue";
+  // The roles tab exists only for head developers; a moderator landing on it
+  // (e.g. after being demoted) falls back to the queue.
+  const showRoles = isHeadDeveloper && moderatorTab === "roles";
 
   // Nothing rendered until we know the saved campus, so returning visitors
   // never see the welcome screen flash past.
@@ -299,7 +308,11 @@ function Portal() {
                     🛡 Moderator control
                   </span>
                   <div className="flex gap-1 rounded-lg border border-border bg-surface/70 p-1">
-                    {(["queue", "feed"] as const).map((tab) => (
+                    {(
+                      isHeadDeveloper
+                        ? (["queue", "feed", "roles"] as const)
+                        : (["queue", "feed"] as const)
+                    ).map((tab) => (
                       <button
                         key={tab}
                         onClick={() => setModeratorTab(tab)}
@@ -309,18 +322,26 @@ function Portal() {
                             : "text-muted hover:text-foreground"
                         }`}
                       >
-                        {tab === "queue" ? "AI Review Queue" : "Campus Feed"}
+                        {tab === "queue"
+                          ? "AI Review Queue"
+                          : tab === "feed"
+                            ? "Campus Feed"
+                            : "⚙ Roles"}
                       </button>
                     ))}
                   </div>
                 </div>
                 <p className="font-mono text-[10px] text-muted">
-                  Review AI-flagged duplicates &amp; conflicts
+                  {showRoles
+                    ? "Grant or revoke access by email"
+                    : "Review AI-flagged duplicates & conflicts"}
                 </p>
               </div>
             )}
 
-            {showQueue ? (
+            {showRoles ? (
+              <AdminRoles />
+            ) : showQueue ? (
               <ModerationQueue onQueueUpdated={() => setReloadCount((n) => n + 1)} />
             ) : (
               <div className="grid gap-6 lg:grid-cols-[1fr_320px] lg:items-start">
