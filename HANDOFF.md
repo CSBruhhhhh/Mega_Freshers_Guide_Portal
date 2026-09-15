@@ -95,6 +95,70 @@ is worth listening to.
 
 ---
 
+## Design direction
+
+The user rates good UI as very important and will tell you when it isn't. Their
+specific feedback drove nearly every real improvement, so show them the result
+and ask — don't declare a design finished on your own.
+
+### Principle: content first
+
+**The tips are the product, so they must be the most prominent thing on the
+page.** An audit on 15 Sep found the opposite: stats, a boxed toolbar, a tag row
+and the sidebar all out-shouted the cards, and almost everything was 9–11px
+monospace so nothing had hierarchy.
+
+The pass that followed:
+
+- **Tip card** — 18px bold title as the hero, 15px sans body, metadata demoted to
+  a quiet line above, author moved to a footer. Monospace is now for genuine
+  metadata only, not body text.
+- **Toolbar** — removed the bordered box around search and filters; controls
+  should recede.
+- **Search** — removed the "quick search" tag row. It duplicated both the search
+  box and the category pills.
+- **Stats** — colour moved from the tile fill into the number. Four tinted tiles
+  plus a rainbow bar was four competing colours before any content.
+
+### Already tried, don't repeat
+
+- **Amber palette** — retired. Black + purple + blue + red.
+- **Background watermark marquee** — removed twice. At 7rem it sat behind the
+  feed and made cards unreadable.
+- **Four ambient layers** was too many. Current: particles, dot grid, header
+  ticker.
+- **White logo plates** — VIT's wordmarks are white, so they vanished. Plate
+  colour follows each logo's `logoTone`.
+- **Gradient ping-pong** — `gradient-drift` reverses at 50% and reads as a
+  wobble. Use the one-way `badge-shift` loop.
+- **Figma** — its AI integration only *reads* existing designs, so it adds
+  nothing without a designer. The design canvas creates mockups; use that to
+  compare layouts before coding.
+
+### Highest-leverage next targets
+
+1. **Moderator queue** — built fast, never had a design pass, and is the densest
+   screen in the app.
+2. **Mobile** — only spot-checked at 375px. The new card layout and the sidebar
+   stacking are untested on a phone.
+3. **Type scale** — sizes are still ad hoc (`text-[10px]`, `[11px]`, `[13px]`…).
+   A defined scale in `globals.css` would make the whole app feel more
+   deliberate.
+4. **The sidebar "How moderation works" panel** — static explainer shown on
+   every visit. Candidate for collapsing, like the hero.
+5. **Empty states** — the three campuses with no data, and a category with zero
+   tips, are functional but plain.
+
+### Verifying visual changes
+
+Screenshots from the browser pane are unreliable in this environment — they
+often return stale frames or black bands. **Confirm rendering by querying the
+DOM** (element exists, `naturalWidth > 0`, computed styles), and ask the user to
+look for anything aesthetic. Also note cards use a scroll-reveal that starts at
+`opacity: 0`; force `.reveal-in` before capturing or they look blank.
+
+---
+
 ## Credentials
 
 All in `.env.local`, gitignored, verified never committed:

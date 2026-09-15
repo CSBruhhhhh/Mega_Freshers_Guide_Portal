@@ -348,16 +348,17 @@ function Portal() {
               <div className="grid gap-6 lg:grid-cols-[1fr_320px] lg:items-start">
                 {/* Feed column */}
                 <div className="min-w-0 space-y-4">
-                  {/* Search & Category Filter Section */}
-                  <div className="space-y-3 rounded-xl border border-border/60 bg-surface/40 p-3.5 backdrop-blur-md">
+                  {/* Search & filters. No enclosing box on purpose: wrapping the
+                      controls in a bordered panel made them the heaviest thing
+                      on the page. Controls should recede behind the content. */}
+                  <div className="space-y-4">
                     <SearchBar
                       value={searchQuery}
                       onChange={setSearchQuery}
                       resultCount={visibleTips.length}
-                      totalCount={allTips.length}
                     />
 
-                    <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1 border-t border-border/40">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
                       <CategoryFilter
                         activeCategory={activeCategory}
                         onCategoryChange={setActiveCategory}

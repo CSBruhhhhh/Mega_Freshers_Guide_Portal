@@ -2,7 +2,12 @@
 
 import { motion } from "framer-motion";
 import type { TipWithAuthor as Tip } from "@/types/database";
-import { CATEGORY_COLOR, CATEGORY_EMOJI, relativeTime } from "@/lib/utils";
+import {
+  CATEGORY_COLOR,
+  CATEGORY_EMOJI,
+  capitalize,
+  relativeTime,
+} from "@/lib/utils";
 import { useReveal, useTilt } from "@/lib/hooks";
 import { VoteButtons } from "./vote-buttons";
 import { AuthorBadge } from "./author-badge";
@@ -13,13 +18,21 @@ interface TipCardProps {
   onOpen: (tip: Tip) => void;
 }
 
+/**
+ * The tip is the product, so the card is built to make the CONTENT the most
+ * prominent thing on the page: an 18px title and a 15px sans-serif body, with
+ * metadata demoted to a quiet line above and attribution to a footer below.
+ *
+ * Earlier versions set nearly everything in 9–11px monospace, which gave the
+ * page no hierarchy — the title read at the same weight as its timestamp.
+ */
 export function TipCard({ tip, index = 0, onOpen }: TipCardProps) {
   const revealRef = useReveal<HTMLDivElement>();
   const tiltRef = useTilt<HTMLDivElement>(3);
   const accent = CATEGORY_COLOR[tip.category];
 
-  // Only surface status when it's something a reader should act on. "Approved"
-  // is the default expectation, so badging it adds noise without information.
+  // "Approved" is the expected state, so badging it is noise. Only surface a
+  // status the reader should act on.
   const showStatus = tip.status !== "approved";
 
   return (
@@ -48,13 +61,12 @@ export function TipCard({ tip, index = 0, onOpen }: TipCardProps) {
           >
             <span
               aria-hidden
-              className="absolute left-0 top-0 h-full w-[3px] origin-top scale-y-[0.4] transition-transform duration-300 group-hover:scale-y-100"
+              className="absolute left-0 top-0 h-full w-[3px] origin-top scale-y-[0.35] transition-transform duration-500 group-hover:scale-y-100"
               style={{ background: `linear-gradient(180deg, ${accent}, transparent)` }}
             />
 
-            <div className="relative flex gap-3 p-4">
-              {/* Vote rail */}
-              <div className="shrink-0 pt-0.5">
+            <div className="relative flex gap-4 p-5">
+              <div className="shrink-0 pt-1">
                 <VoteButtons
                   tipId={tip.id}
                   initialScore={tip.vote_score ?? 0}
@@ -63,52 +75,50 @@ export function TipCard({ tip, index = 0, onOpen }: TipCardProps) {
               </div>
 
               <div className="min-w-0 flex-1">
-                <div className="flex items-start gap-2.5">
+                {/* Quiet context line — category, place, age */}
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-muted">
                   <span
-                    className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg text-base transition-transform duration-300 group-hover:scale-110"
-                    style={{ background: `${accent}1a`, border: `1px solid ${accent}33` }}
+                    className="inline-flex items-center gap-1 font-semibold"
+                    style={{ color: accent }}
                   >
-                    {CATEGORY_EMOJI[tip.category]}
+                    <span aria-hidden>{CATEGORY_EMOJI[tip.category]}</span>
+                    {capitalize(tip.category)}
                   </span>
-
-                  <div className="min-w-0 flex-1">
-                    <h3 className="text-[15px] font-semibold leading-snug transition-colors group-hover:text-white">
-                      {tip.title}
-                    </h3>
-
-                    {/* One quiet metadata line instead of six competing badges. */}
-                    <p className="mt-1 flex flex-wrap items-center gap-x-1.5 font-mono text-[10px] text-muted">
-                      <span style={{ color: accent }}>{tip.category}</span>
-                      <span>· <AuthorBadge author={tip.author} /></span>
-                      {tip.location && <span>· 📍 {tip.location}</span>}
-                      <span>· {relativeTime(tip.created_at)}</span>
-                      {tip.media_url && (
-                        <span>· {tip.media_type === "video" ? "🎬" : "📷"}</span>
-                      )}
-                      {showStatus && (
-                        <span
-                          className={
-                            tip.status === "pending"
-                              ? "text-purple-light"
-                              : "text-red-light"
-                          }
-                        >
-                          · {tip.status}
-                        </span>
-                      )}
-                    </p>
-                  </div>
+                  {tip.location && (
+                    <>
+                      <span aria-hidden className="text-muted/50">·</span>
+                      <span>📍 {tip.location}</span>
+                    </>
+                  )}
+                  <span aria-hidden className="text-muted/50">·</span>
+                  <span>{relativeTime(tip.created_at)}</span>
+                  {showStatus && (
+                    <span
+                      className={`ml-auto rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
+                        tip.status === "pending"
+                          ? "bg-purple/15 text-purple-light"
+                          : "bg-red/15 text-red-light"
+                      }`}
+                    >
+                      {tip.status}
+                    </span>
+                  )}
                 </div>
 
+                {/* The title is the hero */}
+                <h3 className="mt-2 text-lg font-bold leading-snug tracking-tight text-foreground transition-colors duration-300 group-hover:text-white">
+                  {tip.title}
+                </h3>
+
                 {tip.media_url && (
-                  <div className="mt-3 overflow-hidden rounded-lg border border-border">
+                  <div className="mt-3 overflow-hidden rounded-xl border border-border">
                     {tip.media_type === "video" ? (
                       <video
                         src={tip.media_url}
                         muted
                         playsInline
                         preload="metadata"
-                        className="h-40 w-full bg-black object-cover"
+                        className="h-48 w-full bg-black object-cover"
                       />
                     ) : (
                       /* eslint-disable-next-line @next/next/no-img-element */
@@ -116,15 +126,23 @@ export function TipCard({ tip, index = 0, onOpen }: TipCardProps) {
                         src={tip.media_url}
                         alt=""
                         loading="lazy"
-                        className="h-40 w-full bg-black object-cover transition-transform duration-500 group-hover:scale-105"
+                        className="h-48 w-full bg-black object-cover transition-transform duration-700 group-hover:scale-[1.04]"
                       />
                     )}
                   </div>
                 )}
 
-                <p className="mt-2.5 line-clamp-3 whitespace-pre-line text-sm leading-relaxed text-secondary">
+                <p className="mt-2 line-clamp-3 whitespace-pre-line text-[15px] leading-relaxed text-secondary">
                   {tip.content}
                 </p>
+
+                {/* Attribution footer */}
+                <div className="mt-4 flex items-center justify-between gap-3 border-t border-border/50 pt-3 text-[12px] text-muted">
+                  <AuthorBadge author={tip.author} />
+                  <span className="shrink-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
+                    Read more →
+                  </span>
+                </div>
               </div>
             </div>
           </article>
