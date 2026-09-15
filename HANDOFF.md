@@ -22,32 +22,29 @@ live database, not assumed:
 | Moderator reasons / takedowns | ✅ API refuses without a reason |
 | Campus map | ✅ static HD SVG |
 | Deployment | ✅ live on Vercel, auto-deploys on push to `main` |
+| Moderator queue + ⚙ Roles tab | ✅ clicked through in the live UI by the user (confirmed 15 Sep 2026) |
 
-### Not yet verified end-to-end
-
-**The moderator queue and the ⚙ Roles tab have never been clicked through in
-the browser by a signed-in moderator.** Every underlying piece is tested — the
-API refuses unauthenticated callers, RLS blocks direct writes, the SQL
-functions exist and deny anon — but nobody has watched approve/reject work in
-the real UI. **Start here.**
+The moderator bar has three tabs. Moderators see **AI Review Queue** and
+**Campus Feed**; only a `head_developer` also sees **⚙ Roles**. All work.
 
 ---
 
 ## Outstanding work
 
-1. **Test the moderator queue + Roles tab** (above).
-2. **Clean the test data.** The DB still has "Smoke test tip", a deliberate
-   duplicate/contradiction pair about the Gate 1 dhaba, "Carry a water bottle to
-   8am labs", and a takedown-test tip. A judge should not see these.
-3. **Add demo viewers to Google's test-user list** —
+1. **Clean the test data.** Only "Smoke test tip" is test data — the user
+   confirmed the other approved tips (dhaba pair, water bottle, DevJams) stay.
+   Delete via the SQL editor; `tips` deletes cascade to moderation/votes/replies
+   and the reputation trigger recounts the author.
+2. **Add demo viewers to Google's test-user list** —
    console.cloud.google.com/auth/audience?project=megafreshersguide. Without
    this they get `403: access_denied`. The app is deliberately NOT published.
-4. **Delete the stale `master` branch on GitHub** and make `main` the default.
-   Both currently point at the same commit.
-5. **Replies** — `replies` table exists from migration 004 (threading via
+3. **Stale `master` branch on GitHub.** It is 3 commits behind `main` (at
+   `be90cbe`) and is still GitHub's default branch. The user said to leave it
+   for now — don't delete it without asking.
+4. **Replies** — `replies` table exists from migration 004 (threading via
    `parent_id`, own moderation columns). Nothing in the UI touches it. The user
    asked for groundwork only.
-6. **PRP has no footprint on the map.** OpenStreetMap has no building for it —
+5. **PRP has no footprint on the map.** OpenStreetMap has no building for it —
    it opened Feb 2023 and nobody mapped it. Its *detail page* works (sourced
    from vit.ac.in); it just has no clickable shape.
 

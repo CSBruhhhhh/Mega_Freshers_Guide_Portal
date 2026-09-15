@@ -12,7 +12,7 @@ interface SearchBarProps {
 
 const POPULAR_TAGS = [
   "Gate 2",
-  "PRB",
+  "PRP",
   "Mess",
   "Night Canteen",
   "WiFi",
@@ -74,7 +74,7 @@ export function SearchBar({
           type="text"
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          placeholder="Search campus tips by keyword, location (e.g. Gate 2, PRB, mess)..."
+          placeholder="Search campus tips by keyword, location (e.g. Gate 2, PRP, mess)..."
           className="w-full rounded-xl border border-border bg-surface/70 py-2.5 pl-10 pr-24 text-sm text-foreground shadow-sm backdrop-blur-md transition-all placeholder:text-muted/70 focus:border-purple/70 focus:bg-surface focus:shadow-[0_0_20px_-4px_rgba(177,74,255,0.3)] focus:outline-none"
         />
 

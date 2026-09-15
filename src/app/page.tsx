@@ -448,10 +448,9 @@ function Portal() {
                         Got intel of your own?
                       </p>
                       <p className="mt-2 text-sm leading-relaxed text-secondary">
-                        Switch your role to{" "}
-                        <span className="font-mono text-purple-light">Senior</span> in
-                        the top right to submit a tip. Everything you post gets
-                        AI-screened, then reviewed by a moderator.
+                        <span className="font-mono text-purple-light">Sign in</span>{" "}
+                        with Google in the top right to submit a tip. Everything you
+                        post gets AI-screened, then reviewed by a moderator.
                       </p>
                     </div>
                   )}

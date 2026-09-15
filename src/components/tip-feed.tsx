@@ -69,8 +69,7 @@ export function TipFeed({ tips, loading, error, onOpen }: TipFeedProps) {
           No tips here yet
         </p>
         <p className="mt-1.5 text-sm text-muted">
-          Switch to{" "}
-          <span className="font-mono text-purple-light">Senior</span> and be the
+          <span className="font-mono text-purple-light">Sign in</span> and be the
           first to drop some campus intel.
         </p>
       </div>

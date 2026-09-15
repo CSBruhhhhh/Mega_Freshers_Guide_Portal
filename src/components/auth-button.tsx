@@ -147,12 +147,6 @@ export function AuthButton({ viewer, onSignIn, onSignOut }: AuthButtonProps) {
 
               <p className="mt-2 font-mono text-[10px] text-muted">
                 role: <span className="text-secondary">{viewer.role}</span>
-                {!viewer.isModerator && (
-                  <span className="block mt-1 leading-relaxed text-muted/80">
-                    Moderator access is granted by an existing moderator, not
-                    chosen here.
-                  </span>
-                )}
               </p>
 
               <button
