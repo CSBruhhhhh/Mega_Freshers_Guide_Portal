@@ -1,4 +1,5 @@
 import type { Tip } from "@/types/database";
+import { generateJson } from "./gemini";
 
 // Shape written into the `moderation` table for each submitted tip.
 export type ModerationVerdict = {
@@ -10,11 +11,6 @@ export type ModerationVerdict = {
 
 // Only the fields the model needs to judge a tip — keeps the prompt small.
 type TipSummary = Pick<Tip, "id" | "title" | "content" | "location">;
-
-// gemini-2.5-flash is closed to new API keys; the API itself points new
-// projects at 3.6-flash. Override with GEMINI_MODEL if you need another.
-const GEMINI_MODEL = process.env.GEMINI_MODEL ?? "gemini-3.6-flash";
-const GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
 
 // How many existing tips from the same category to compare against. Campus
 // categories stay small, and an unbounded list would blow up the prompt.
@@ -96,64 +92,21 @@ export async function moderateTip(
     };
   }
 
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    throw new Error(
-      "Missing GEMINI_API_KEY. Add it to .env.local (server-side only — do " +
-        "NOT prefix it with NEXT_PUBLIC_). Get a free key at " +
-        "https://aistudio.google.com/apikey",
-    );
-  }
-
-  const res = await fetch(
-    `${GEMINI_ENDPOINT}/${GEMINI_MODEL}:generateContent`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": apiKey,
+  const verdict = await generateJson({
+    turns: [
+      { role: "user", text: buildPrompt(newTip, existing.slice(0, MAX_COMPARISONS)) },
+    ],
+    schema: {
+      type: "OBJECT",
+      properties: {
+        similarity_score: { type: "NUMBER" },
+        duplicate: { type: "BOOLEAN" },
+        conflict: { type: "BOOLEAN" },
+        reason: { type: "STRING" },
       },
-      body: JSON.stringify({
-        contents: [
-          {
-            parts: [
-              { text: buildPrompt(newTip, existing.slice(0, MAX_COMPARISONS)) },
-            ],
-          },
-        ],
-        generationConfig: {
-          temperature: 0,
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: "OBJECT",
-            properties: {
-              similarity_score: { type: "NUMBER" },
-              duplicate: { type: "BOOLEAN" },
-              conflict: { type: "BOOLEAN" },
-              reason: { type: "STRING" },
-            },
-            required: ["similarity_score", "duplicate", "conflict", "reason"],
-          },
-        },
-      }),
+      required: ["similarity_score", "duplicate", "conflict", "reason"],
     },
-  );
+  });
 
-  if (!res.ok) {
-    const body = await res.text().catch(() => "");
-    throw new Error(`Gemini API ${res.status}: ${body.slice(0, 300)}`);
-  }
-
-  const payload = await res.json();
-  const text = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
-
-  if (typeof text !== "string") {
-    throw new Error("Gemini returned no text content");
-  }
-
-  try {
-    return clean(JSON.parse(text));
-  } catch {
-    throw new Error(`Gemini returned unparseable JSON: ${text.slice(0, 300)}`);
-  }
+  return clean(verdict as Partial<ModerationVerdict>);
 }

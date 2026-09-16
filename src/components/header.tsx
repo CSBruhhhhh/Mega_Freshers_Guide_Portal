@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
 import type { College } from "./welcome";
 import { AuthButton } from "./auth-button";
@@ -28,6 +30,8 @@ export function Header({
   college,
   onChangeCollege,
 }: HeaderProps) {
+  const pathname = usePathname();
+
   return (
     <header className="sticky top-0 z-50">
       {/* Kinetic ticker strip. Hidden on phones, where a sticky header needs
@@ -64,11 +68,13 @@ export function Header({
               <span className="hidden sm:inline">MEGA FRESHERS&apos; GUIDE</span>
             </motion.h1>
 
+            {/* Hidden on phones to make room for the nav; the footer's
+                "Change campus" covers it there. */}
             {college && (
               <button
                 onClick={onChangeCollege}
                 title="Change campus"
-                className="group flex shrink-0 cursor-pointer items-center gap-2 rounded-full border border-border bg-surface/70 py-1 pl-1.5 pr-2.5 text-xs font-medium text-secondary transition-colors hover:border-border-bright hover:text-foreground"
+                className="group hidden shrink-0 cursor-pointer items-center gap-2 rounded-full border sm:flex border-border bg-surface/70 py-1 pl-1.5 pr-2.5 text-xs font-medium text-secondary transition-colors hover:border-border-bright hover:text-foreground"
               >
                 <CollegeMark college={college} variant="badge" />
                 <span className="hidden min-[400px]:inline">{college.name}</span>
@@ -79,7 +85,35 @@ export function Header({
             )}
           </div>
 
-          <AuthButton viewer={viewer} onSignIn={onSignIn} onSignOut={onSignOut} />
+          <div className="flex items-center gap-1 sm:gap-3">
+            <nav className="flex items-center gap-0.5 text-[13px] font-medium">
+              {[
+                { href: "/", label: "Tips" },
+                { href: "/join", label: "Joining VIT" },
+              ].map((link) => {
+                const active = pathname === link.href;
+                return (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    className={`relative whitespace-nowrap rounded-full px-2.5 py-1.5 transition-colors sm:px-3 ${
+                      active ? "text-foreground" : "text-muted hover:text-secondary"
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="header-nav"
+                        className="absolute inset-0 rounded-full bg-surface-3"
+                        transition={{ type: "spring", damping: 30, stiffness: 380 }}
+                      />
+                    )}
+                    <span className="relative">{link.label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+            <AuthButton viewer={viewer} onSignIn={onSignIn} onSignOut={onSignOut} />
+          </div>
         </div>
       </div>
 

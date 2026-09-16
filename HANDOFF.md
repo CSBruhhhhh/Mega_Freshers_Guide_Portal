@@ -168,6 +168,40 @@ shortens to MFG and the category pills become one swipeable row.
 
 Verified at 375px: no horizontal overflow, first tip above the fold.
 
+### Bento home, "Joining VIT" and the Guide (16 Sep)
+
+The user compared three mockups (editorial, bento, social app) on a design
+canvas and picked **B, bento**. The home page is now a tile grid
+(`home-bento.tsx`): top verified tip, stats, a "Joining VIT" tile, six category
+tiles that filter the feed below, an "Ask the guide" tile and a map preview.
+The sidebar is gone; posting opens `post-tip-modal.tsx`.
+
+**`/join`** is a checklist from "VITEEE results" to "first week", built ONLY
+from VIT's 2026–27 documents (counselling page, onboarding letter, hostel
+information sheet, document checklist). Every step links its source. Ticks
+live in localStorage, because most readers haven't joined yet and can't sign
+in.
+
+**The Guide** (`guide-chat.tsx` → `POST /api/guide`) answers from
+`journey.ts` plus approved tips only, returns the official links it used and up
+to three related tips, and says "not covered" rather than guessing. When it
+can't answer, it offers "Ask ChatGPT / Ask Claude" links with the question
+pre-filled (the user's idea: forward to a general assistant, clearly labelled
+as unchecked). It's open to signed-out visitors, with an in-memory rate limit
+that is a brake, not a real quota.
+
+Verified against the live model: documents and packing answered with sources;
+"which gate" follow-up used conversation history; the CSE fee question
+correctly said not covered; a prompt-injection "write a poem" was refused.
+
+### Future plans (from the user)
+
+- **Focus mode** — a toggle that strips the distractions (particles, ticker,
+  glows, the dot grid) while keeping it clean and still polished. The user's
+  reference is DevJams' site: "god tier interactivity and animations but
+  doesn't distract much". Keep the purposeful motion (morphs, sliding pills,
+  hover lifts), drop the ambient motion.
+
 ### Highest-leverage next targets
 
 1. **The moderator queue and roles tab need a signed-in click-through.** They

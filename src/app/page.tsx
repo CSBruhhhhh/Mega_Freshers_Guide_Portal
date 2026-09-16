@@ -8,11 +8,8 @@ import {
   type TipWithAuthor as Tip,
 } from "@/types/database";
 import { Header } from "@/components/header";
-import { CategoryFilter } from "@/components/category-filter";
 import { SearchBar } from "@/components/search-bar";
 import { TipFeed } from "@/components/tip-feed";
-import { TipForm } from "@/components/tip-form";
-import { StatsBar } from "@/components/stats-bar";
 import { ModerationQueue } from "@/components/moderation-queue";
 import { Particles } from "@/components/particles";
 import { TipModal } from "@/components/tip-modal";
@@ -23,6 +20,10 @@ import { AdminRoles } from "@/components/admin-roles";
 import { AnimatePresence, motion } from "framer-motion";
 import { CampusMap } from "@/components/campus-map";
 import { Segmented } from "@/components/segmented";
+import { HomeBento } from "@/components/home-bento";
+import { GuideChat } from "@/components/guide-chat";
+import { PostTipModal } from "@/components/post-tip-modal";
+import { CATEGORY_COLOR, CATEGORY_EMOJI, capitalize } from "@/lib/utils";
 
 type FeedResult = {
   key: string;
@@ -33,13 +34,6 @@ type FeedResult = {
 const EMPTY_COUNTS = Object.fromEntries(
   CATEGORIES.map((c) => [c, 0]),
 ) as Record<Category, number>;
-
-const HOW_IT_WORKS = [
-  { title: "You post", body: "A tip, with an optional photo or video." },
-  { title: "AI screens it", body: "Compared against every tip in that category." },
-  { title: "Flags surface", body: "Near-duplicates and contradictions get marked." },
-  { title: "A human decides", body: "A moderator approves it, or explains why not." },
-];
 
 function Portal() {
   const { viewer, signIn, signOut } = useViewer();
@@ -53,11 +47,7 @@ function Portal() {
   const [reloadCount, setReloadCount] = useState(0);
   // Votes only mean something if they can reorder the feed.
   const [sort, setSort] = useState<"top" | "new">("top");
-  // The pitch is for newcomers. Returning visitors have read it and just want
-  // the tips, so it starts collapsed for them and can be reopened.
-  const [heroOpen, setHeroOpen] = useState(true);
-  // Same reasoning for the moderation explainer in the sidebar.
-  const [howOpen, setHowOpen] = useState(true);
+  const [postOpen, setPostOpen] = useState(false);
   const [result, setResult] = useState<FeedResult | null>(null);
   const [openTip, setOpenTip] = useState<Tip | null>(null);
   // undefined = still reading localStorage, null = show the welcome screen.
@@ -73,9 +63,6 @@ function Portal() {
       try {
         const saved = localStorage.getItem("mfg:college");
         setCollege(COLLEGES.find((c) => c.id === saved) ?? null);
-        // Anyone who's already picked a campus has seen the pitch.
-        setHeroOpen(!saved);
-        setHowOpen(!saved);
       } catch {
         setCollege(null);
       }
@@ -135,18 +122,19 @@ function Portal() {
     };
   }, [requestKey]);
 
-  const loading = result?.key !== requestKey;
-  const error = loading ? null : result.error;
+  // A refresh after posting keeps the previous tips on screen, so the bento
+  // doesn't flash back to skeletons every time something changes.
+  const loading = result === null;
+  const error = result?.error ?? null;
 
   // Memoised so the derived lists below don't recompute on every render.
-  const allTips = useMemo(
-    () => (loading ? [] : result.tips),
-    [loading, result],
-  );
+  const allTips = useMemo(() => result?.tips ?? [], [result]);
 
   const counts = useMemo(() => {
     const next = { ...EMPTY_COUNTS };
-    for (const tip of allTips) next[tip.category] += 1;
+    for (const tip of allTips) {
+      if (tip.status !== "removed") next[tip.category] += 1;
+    }
     return next;
   }, [allTips]);
 
@@ -203,6 +191,8 @@ function Portal() {
     }
   }, []);
 
+  const closePost = useCallback(() => setPostOpen(false), []);
+
   const filtersActive = Boolean(searchQuery.trim() || activeCategory || approvedOnly);
 
   function resetFilters() {
@@ -211,8 +201,12 @@ function Portal() {
     setApprovedOnly(false);
   }
 
-  // Signing in is what grants posting. Moderation comes from the profile row
-  // and is enforced by RLS — the UI hiding the button is only a convenience.
+  // Posting needs an account; signed-out visitors get the sign-in flow instead.
+  function startPost() {
+    if (viewer) setPostOpen(true);
+    else void signIn();
+  }
+
   const canSubmit = Boolean(viewer);
   const isModerator = viewer?.isModerator ?? false;
   const isHeadDeveloper = viewer?.isHeadDeveloper ?? false;
@@ -273,46 +267,17 @@ function Portal() {
       <Particles />
       <div aria-hidden className="dot-grid pointer-events-none fixed inset-0 -z-10" />
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-10 pt-6 sm:pt-10">
-        {/* ── Hero & view switch ── */}
-        <section className="mb-8 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-24 pt-6 sm:pt-10">
+        {/* ── Heading & view switch ── */}
+        <section className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div className="min-w-0">
-            <button
-              onClick={() => setHeroOpen((v) => !v)}
-              aria-expanded={heroOpen}
-              className="eyebrow group flex cursor-pointer items-center gap-2 transition-colors hover:text-secondary"
-            >
-              <span className="h-1.5 w-1.5 rounded-full bg-purple shadow-[0_0_8px_var(--purple)]" />
-              Crowdsourced · unofficial · honest
-              <span
-                className={`transition-transform duration-300 ${heroOpen ? "rotate-180" : ""}`}
-                aria-hidden
-              >
-                ▾
-              </span>
-            </button>
-
-            <AnimatePresence initial={false}>
-              {heroOpen && (
-                <motion.div
-                  initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: "auto", opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-                  className="overflow-hidden"
-                >
-                  <h2 className="mt-3 max-w-2xl text-3xl font-black leading-[1.08] tracking-tight sm:text-4xl lg:text-5xl">
-                    The campus intel{" "}
-                    <span className="gradient-text">orientation never gave you</span>.
-                  </h2>
-                  <p className="mt-3 max-w-xl text-md leading-relaxed text-secondary">
-                    Late-night food, hostel block realities, shortcut routes and
-                    honest club reviews — from seniors who already made the
-                    mistakes.
-                  </p>
-                </motion.div>
-              )}
-            </AnimatePresence>
+            <h2 className="max-w-2xl text-3xl font-black leading-[1.08] tracking-tight sm:text-4xl">
+              The campus intel{" "}
+              <span className="gradient-text">orientation never gave you</span>.
+            </h2>
+            <p className="mt-2 text-sm text-secondary">
+              Real tips from VIT Vellore seniors, checked by moderators.
+            </p>
           </div>
 
           <Segmented
@@ -322,16 +287,11 @@ function Portal() {
             onChange={setViewMode}
             className="self-start sm:self-auto"
             options={[
-              { value: "feed", label: "📋 Tips" },
+              { value: "feed", label: "✦ Home" },
               { value: "map", label: "🗺️ Campus map", tone: "var(--cyan)" },
             ]}
           />
         </section>
-
-        {/* ── Stats ── */}
-        <div className="mb-8">
-          <StatsBar tips={allTips} counts={counts} />
-        </div>
 
         {viewMode === "map" ? (
           <div className="animate-fade-up">
@@ -368,7 +328,7 @@ function Portal() {
                   onChange={setModeratorTab}
                   options={[
                     { value: "queue", label: "Review queue", tone: "var(--red)" },
-                    { value: "feed", label: "Feed", tone: "var(--red)" },
+                    { value: "feed", label: "Home", tone: "var(--red)" },
                     ...(isHeadDeveloper
                       ? [{ value: "roles" as const, label: "⚙ Roles", tone: "var(--red)" }]
                       : []),
@@ -382,68 +342,74 @@ function Portal() {
             ) : showQueue ? (
               <ModerationQueue onQueueUpdated={() => setReloadCount((n) => n + 1)} />
             ) : (
-              <div className="grid gap-8 lg:grid-cols-[1fr_320px] lg:items-start">
-                {/* Feed column */}
-                <div className="min-w-0 space-y-5">
-                  {/* Search & filters. No enclosing box on purpose: wrapping the
-                      controls in a bordered panel made them the heaviest thing
-                      on the page. Controls should recede behind the content. */}
-                  <div className="space-y-3">
-                    <SearchBar
-                      value={searchQuery}
-                      onChange={setSearchQuery}
-                      resultCount={visibleTips.length}
-                    />
+              <>
+                <HomeBento
+                  tips={allTips}
+                  loading={loading}
+                  counts={counts}
+                  activeCategory={activeCategory}
+                  onCategory={setActiveCategory}
+                  onOpenTip={setOpenTip}
+                  onOpenMap={() => {
+                    setViewMode("map");
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                  onPost={startPost}
+                />
 
-                    <CategoryFilter
-                      activeCategory={activeCategory}
-                      onCategoryChange={setActiveCategory}
-                      counts={counts}
-                      total={allTips.length}
-                    />
-                  </div>
+                {/* ── All tips ── */}
+                <section id="tips" className="mt-14 scroll-mt-28">
+                  <div className="flex flex-wrap items-end justify-between gap-3">
+                    <div>
+                      <h2 className="text-2xl font-bold tracking-tight">All tips</h2>
+                      <p className="mt-1 flex flex-wrap items-center gap-2 text-[13px] text-muted">
+                        {loading ? (
+                          "Loading tips…"
+                        ) : (
+                          <>
+                            <span>
+                              <span className="font-semibold text-foreground">
+                                {visibleTips.length}
+                              </span>{" "}
+                              tip{visibleTips.length === 1 ? "" : "s"}
+                              {searchQuery.trim() && <> matching “{searchQuery.trim()}”</>}
+                            </span>
+                            {activeCategory && (
+                              <button
+                                onClick={() => setActiveCategory(null)}
+                                className="chip cursor-pointer transition-opacity hover:opacity-80"
+                                style={{
+                                  color: CATEGORY_COLOR[activeCategory],
+                                  background: `${CATEGORY_COLOR[activeCategory]}22`,
+                                }}
+                                title="Clear category"
+                              >
+                                {CATEGORY_EMOJI[activeCategory]} {capitalize(activeCategory)} ✕
+                              </button>
+                            )}
+                            {filtersActive && (
+                              <button
+                                onClick={resetFilters}
+                                className="cursor-pointer text-purple-light underline-offset-2 hover:underline"
+                              >
+                                Reset
+                              </button>
+                            )}
+                          </>
+                        )}
+                      </p>
+                    </div>
 
-                  {/* Feed header: result summary on the left, ordering on the right */}
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-3">
-                    <p className="text-[13px] text-muted">
-                      {loading ? (
-                        "Loading tips…"
-                      ) : (
-                        <>
-                          <span className="font-semibold text-foreground">
-                            {visibleTips.length}
-                          </span>{" "}
-                          tip{visibleTips.length === 1 ? "" : "s"}
-                          {activeCategory && <> in {activeCategory}</>}
-                          {searchQuery.trim() && (
-                            <> matching “{searchQuery.trim()}”</>
-                          )}
-                          {filtersActive && (
-                            <button
-                              onClick={resetFilters}
-                              className="ml-2 cursor-pointer text-purple-light underline-offset-2 hover:underline"
-                            >
-                              Reset
-                            </button>
-                          )}
-                        </>
-                      )}
-                    </p>
-
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <button
                         onClick={() => setApprovedOnly((v) => !v)}
                         aria-pressed={approvedOnly}
                         title="Show only tips a moderator has approved"
-                        className={`btn btn-sm ${
-                          approvedOnly ? "btn-success" : "btn-ghost"
-                        }`}
+                        className={`btn btn-sm ${approvedOnly ? "btn-success" : "btn-ghost"}`}
                       >
                         <span
                           className={`grid h-3.5 w-3.5 place-items-center rounded-[4px] border text-[9px] transition-colors ${
-                            approvedOnly
-                              ? "border-green bg-green text-black"
-                              : "border-border-bright"
+                            approvedOnly ? "border-green bg-green text-black" : "border-border-bright"
                           }`}
                           aria-hidden
                         >
@@ -463,120 +429,52 @@ function Portal() {
                           { value: "new", label: "New", title: "Most recent first" },
                         ]}
                       />
-                    </div>
-                  </div>
 
-                  <TipFeed
-                    tips={visibleTips}
-                    loading={loading}
-                    error={error}
-                    onOpen={setOpenTip}
-                    filtered={filtersActive}
-                    onResetFilters={resetFilters}
-                    canSubmit={canSubmit}
-                    onSignIn={signIn}
-                  />
-                </div>
-
-                {/* Sidebar */}
-                <aside className="space-y-4 lg:sticky lg:top-28">
-                  {canSubmit ? (
-                    <TipForm onSubmitted={() => setReloadCount((n) => n + 1)} />
-                  ) : (
-                    <div className="panel relative overflow-hidden p-5">
-                      <span
-                        aria-hidden
-                        className="spectrum-bg absolute inset-x-0 top-0 h-px"
-                      />
-                      <span
-                        aria-hidden
-                        className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-purple/20 blur-3xl"
-                      />
-                      <p className="eyebrow text-purple-light">Got intel of your own?</p>
-                      <p className="mt-2 text-lg font-bold leading-snug">
-                        Save a fresher from your first-year mistakes.
-                      </p>
-                      <p className="mt-1.5 text-[13px] leading-relaxed text-secondary">
-                        Every tip is screened by AI and checked by a moderator
-                        before it goes live.
-                      </p>
-                      <button
-                        onClick={() => void signIn()}
-                        className="btn btn-primary btn-lg mt-4 w-full"
-                      >
-                        Sign in with Google to post →
+                      <button onClick={startPost} className="btn btn-sm btn-primary">
+                        + Post a tip
                       </button>
                     </div>
-                  )}
-
-                  <div className="panel overflow-hidden">
-                    <button
-                      onClick={() => setHowOpen((v) => !v)}
-                      aria-expanded={howOpen}
-                      className="flex w-full cursor-pointer items-center justify-between gap-3 p-4 text-left transition-colors hover:bg-surface-2/40"
-                    >
-                      <span className="flex items-center gap-2.5">
-                        <span className="grid h-7 w-7 place-items-center rounded-lg bg-blue/15 text-sm">
-                          🤖
-                        </span>
-                        <span className="text-[13px] font-semibold">
-                          How moderation works
-                        </span>
-                      </span>
-                      <span
-                        aria-hidden
-                        className={`text-muted transition-transform duration-300 ${
-                          howOpen ? "rotate-180" : ""
-                        }`}
-                      >
-                        ▾
-                      </span>
-                    </button>
-
-                    <AnimatePresence initial={false}>
-                      {howOpen && (
-                        <motion.ol
-                          initial={{ height: 0, opacity: 0 }}
-                          animate={{ height: "auto", opacity: 1 }}
-                          exit={{ height: 0, opacity: 0 }}
-                          transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-                          className="overflow-hidden px-4"
-                        >
-                          <div className="relative space-y-4 pb-5 pt-1">
-                            {/* Connecting rail behind the step numbers */}
-                            <span
-                              aria-hidden
-                              className="absolute bottom-7 left-[11px] top-3 w-px bg-gradient-to-b from-purple/60 via-blue/40 to-transparent"
-                            />
-                            {HOW_IT_WORKS.map((step, i) => (
-                              <li key={step.title} className="relative flex gap-3">
-                                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-border-bright bg-surface-2 font-mono text-2xs font-bold text-purple-light">
-                                  {i + 1}
-                                </span>
-                                <div className="pt-0.5">
-                                  <p className="text-[13px] font-semibold leading-tight">
-                                    {step.title}
-                                  </p>
-                                  <p className="mt-0.5 text-xs leading-relaxed text-muted">
-                                    {step.body}
-                                  </p>
-                                </div>
-                              </li>
-                            ))}
-                          </div>
-                        </motion.ol>
-                      )}
-                    </AnimatePresence>
                   </div>
-                </aside>
-              </div>
+
+                  <div className="mt-4">
+                    <SearchBar
+                      value={searchQuery}
+                      onChange={setSearchQuery}
+                      resultCount={visibleTips.length}
+                    />
+                  </div>
+
+                  <div className="mt-5">
+                    <TipFeed
+                      tips={visibleTips}
+                      loading={loading}
+                      error={error}
+                      onOpen={setOpenTip}
+                      filtered={filtersActive}
+                      onResetFilters={resetFilters}
+                      canSubmit={canSubmit}
+                      onSignIn={signIn}
+                    />
+                  </div>
+                </section>
+              </>
             )}
           </>
         )}
       </main>
 
-      {/* Tip Detail Lightbox Modal */}
       <TipModal tip={openTip} onClose={closeTip} />
+      <PostTipModal
+        open={postOpen}
+        onClose={closePost}
+        onSubmitted={() => setReloadCount((n) => n + 1)}
+      />
+      <GuideChat
+        onOpenTip={(id) => {
+          const tip = allTips.find((t) => t.id === id);
+          if (tip) setOpenTip(tip);
+        }}
+      />
 
       <footer className="border-t border-border/60">
         <div className="spectrum-bg h-px w-full opacity-40" />
@@ -590,7 +488,10 @@ function Portal() {
             </p>
           </div>
 
-          <nav className="flex items-center gap-5 text-xs text-muted">
+          <nav className="flex flex-wrap items-center gap-5 text-xs text-muted">
+            <Link href="/join" className="transition-colors hover:text-foreground">
+              Joining VIT
+            </Link>
             <Link href="/privacy" className="transition-colors hover:text-foreground">
               Privacy
             </Link>

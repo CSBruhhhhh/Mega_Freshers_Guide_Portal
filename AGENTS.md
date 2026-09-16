@@ -21,7 +21,8 @@ a support burden. The OAuth app is deliberately left in Google's *Testing* mode
 
 - Next.js 16 (App Router, TypeScript, Tailwind v4, `src/` dir, `@/*` → `./src/*`)
 - Supabase — Postgres + Auth (Google OAuth) + Storage
-- Google Gemini (`gemini-3.6-flash`) for moderation, called over REST, no SDK
+- Google Gemini (`gemini-3.6-flash`) for moderation AND the guide chat, called
+  over REST through `src/lib/gemini.ts` (no SDK; one retry on 503/429)
 - Framer Motion for the shared-layout morphs
 - Leaflet is NOT used any more — it was removed when the map became a static SVG
 
@@ -55,7 +56,13 @@ saying something is done.
    PRP's location and departments. Cite an official vit.ac.in page, use OSM
    data, or leave it to crowdsourced tips. Unsourced content renders as
    "map data only".
-7. Give the user **SQL to paste**, never a filename — they once pasted
+7. **The guide chat may only know what it is given.** Its knowledge is
+   `src/lib/journey.ts` (official steps, each citing a VIT document) plus
+   APPROVED tips. Never loosen its prompt to "use general knowledge", and never
+   add a journey item without a VIT source — a wrong document requirement can
+   cost a student a trip. Re-check `journey.ts` against VIT's documents each
+   admission year.
+8. Give the user **SQL to paste**, never a filename — they once pasted
    `supabase/003_votes.sql` into the editor as if it were a statement.
 
 ## Security model

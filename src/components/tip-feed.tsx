@@ -87,8 +87,8 @@ export function TipFeed({
 }: TipFeedProps) {
   if (loading) {
     return (
-      <div className="space-y-3">
-        {[0, 1, 2].map((i) => (
+      <div className="grid items-start gap-3 lg:grid-cols-2">
+        {[0, 1, 2, 3].map((i) => (
           <Skeleton key={i} index={i} />
         ))}
       </div>
@@ -133,7 +133,7 @@ export function TipFeed({
         body="This is the part where a senior drops the thing they wish they'd known in week one."
         action={
           canSubmit ? (
-            <p className="text-xs text-muted">Use the form alongside to post the first one.</p>
+            <p className="text-xs text-muted">Hit “+ Post a tip” above to post the first one.</p>
           ) : (
             onSignIn && (
               <button onClick={() => void onSignIn()} className="btn btn-primary">
@@ -147,7 +147,7 @@ export function TipFeed({
   }
 
   return (
-    <div className="space-y-3">
+    <div className="grid items-start gap-3 lg:grid-cols-2">
       {tips.map((tip, i) => (
         <TipCard key={tip.id} tip={tip} index={i} onOpen={onOpen} />
       ))}
