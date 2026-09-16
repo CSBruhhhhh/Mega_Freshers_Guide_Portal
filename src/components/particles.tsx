@@ -2,8 +2,10 @@
 
 import { useEffect, useRef } from "react";
 
-const COLORS = ["#b14aff", "#22d3ee", "#2f7bff", "#ff3b5c"];
-const COUNT = 28;
+// Two brand hues, sparse and dim. The old four-colour, 28-speck field added to
+// the "too much RGB" feeling. Hidden entirely in light mode (see globals.css).
+const COLORS = ["#b14aff", "#5b8cff"];
+const COUNT = 16;
 
 type Speck = {
   x: number;
@@ -55,7 +57,7 @@ export function Particles() {
         vy: -0.06 - Math.random() * 0.14,
         r: 0.8 + Math.random() * 1.8,
         color: COLORS[Math.floor(Math.random() * COLORS.length)],
-        alpha: 0.16 + Math.random() * 0.4,
+        alpha: 0.1 + Math.random() * 0.25,
       }));
     }
 
@@ -119,7 +121,7 @@ export function Particles() {
     <canvas
       ref={canvasRef}
       aria-hidden
-      className="pointer-events-none fixed inset-0 -z-10 h-full w-full"
+      className="ambient-particles pointer-events-none fixed inset-0 -z-10 h-full w-full"
     />
   );
 }

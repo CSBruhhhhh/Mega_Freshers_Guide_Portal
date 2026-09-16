@@ -9,6 +9,7 @@ import {
   capitalize,
   readTime,
   relativeTime,
+  tint,
 } from "@/lib/utils";
 import { useScrollLock } from "@/lib/hooks";
 import { useToast } from "./toast";
@@ -98,7 +99,7 @@ export function TipModal({ tip, onClose }: TipModalProps) {
             layoutId={`tip-${tip.id}`}
             transition={SPRING}
             className="glass relative z-10 max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-b-none rounded-t-3xl sm:rounded-3xl"
-            style={{ background: "rgba(12, 11, 18, 0.94)" }}
+            style={{ background: "var(--elevated)" }}
             role="dialog"
             aria-modal="true"
             aria-label={tip.title}
@@ -108,7 +109,7 @@ export function TipModal({ tip, onClose }: TipModalProps) {
               aria-hidden
               className="pointer-events-none absolute inset-x-0 top-0 h-40 opacity-60"
               style={{
-                background: `radial-gradient(ellipse 60% 100% at 50% 0%, ${CATEGORY_COLOR[tip.category]}33, transparent)`,
+                background: `radial-gradient(ellipse 60% 100% at 50% 0%, ${tint(CATEGORY_COLOR[tip.category], 20)}, transparent)`,
               }}
             />
             <span
@@ -129,7 +130,7 @@ export function TipModal({ tip, onClose }: TipModalProps) {
                     className="chip"
                     style={{
                       color: CATEGORY_COLOR[tip.category],
-                      background: `${CATEGORY_COLOR[tip.category]}1c`,
+                      background: `${tint(CATEGORY_COLOR[tip.category], 11)}`,
                     }}
                   >
                     {CATEGORY_EMOJI[tip.category]} {capitalize(tip.category)}

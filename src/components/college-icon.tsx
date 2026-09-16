@@ -18,7 +18,10 @@ export function CollegeIcon({ id, color, className }: CollegeIconProps) {
   const common = {
     viewBox: "0 0 24 24",
     fill: "none",
-    stroke: color,
+    // currentColor + CSS color, not stroke={color}: the colour can be a CSS
+    // variable, and SVG presentation attributes don't resolve var().
+    stroke: "currentColor",
+    style: { color },
     strokeWidth: 1.6,
     strokeLinecap: "round" as const,
     strokeLinejoin: "round" as const,
@@ -36,7 +39,7 @@ export function CollegeIcon({ id, color, className }: CollegeIconProps) {
           <path d="M16 20v-7l2-1.5L20 13v7" />
           <path d="M9 20v-9h6v9" />
           <path d="M12 11V6" />
-          <path d="M12 6l3 1.2L12 8.4" fill={color} />
+          <path d="M12 6l3 1.2L12 8.4" fill="currentColor" />
           <path d="M9 14.5h6" />
         </svg>
       );

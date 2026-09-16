@@ -2,6 +2,7 @@
 
 import { motion } from "framer-motion";
 import { CollegeMark } from "./college-mark";
+import { tint } from "@/lib/utils";
 
 export type College = {
   id: string;
@@ -33,7 +34,7 @@ export const COLLEGES: College[] = [
     place: "Vellore, Tamil Nadu",
     logo: "/colleges/vit-vellore.webp",
     available: true,
-    accent: "#b14aff",
+    accent: "var(--c-purple)",
   },
   {
     id: "vit-chennai",
@@ -41,7 +42,7 @@ export const COLLEGES: College[] = [
     place: "Chennai, Tamil Nadu",
     logo: "/colleges/vit-chennai.png",
     available: false,
-    accent: "#2f7bff",
+    accent: "var(--c-blue)",
   },
   {
     id: "vit-ap",
@@ -50,7 +51,7 @@ export const COLLEGES: College[] = [
     logo: "/colleges/vit-ap.png",
     logoTone: "dark",
     available: false,
-    accent: "#22d3ee",
+    accent: "var(--c-cyan)",
   },
   {
     id: "vit-bhopal",
@@ -58,7 +59,7 @@ export const COLLEGES: College[] = [
     place: "Bhopal, Madhya Pradesh",
     logo: "/colleges/vit-bhopal.png",
     available: false,
-    accent: "#ff3b5c",
+    accent: "var(--c-red)",
   },
 ];
 
@@ -137,7 +138,7 @@ export function Welcome({ onSelect }: WelcomeProps) {
             }`}
             style={
               college.available
-                ? { borderColor: `${college.accent}55` }
+                ? { borderColor: `${tint(college.accent, 33)}` }
                 : undefined
             }
           >
@@ -161,7 +162,7 @@ export function Welcome({ onSelect }: WelcomeProps) {
               {college.available ? (
                 <span
                   className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm transition-transform duration-300 group-hover:translate-x-1"
-                  style={{ color: college.accent, background: `${college.accent}1f` }}
+                  style={{ color: college.accent, background: `${tint(college.accent, 12)}` }}
                   aria-hidden
                 >
                   →

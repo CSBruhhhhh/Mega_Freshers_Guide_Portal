@@ -105,7 +105,7 @@ function ToastCard({
       style={{
         animationDelay: `${index * 40}ms`,
         borderColor: `color-mix(in srgb, ${accent} 35%, transparent)`,
-        background: "rgba(12, 11, 18, 0.95)",
+        background: "var(--elevated)",
       }}
       role="status"
     >

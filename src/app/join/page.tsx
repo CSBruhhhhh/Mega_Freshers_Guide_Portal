@@ -7,6 +7,7 @@ import { Header } from "@/components/header";
 import { GuideChat, openGuide } from "@/components/guide-chat";
 import { useViewer } from "@/lib/use-viewer";
 import { JOURNEY, JOURNEY_YEAR, SOURCES, journeyItemId } from "@/lib/journey";
+import { tint } from "@/lib/utils";
 
 const STORAGE_KEY = "mfg:journey-done";
 
@@ -109,8 +110,8 @@ export default function JoinPage() {
                 <span
                   className="grid h-5 w-5 place-items-center rounded-full text-2xs font-bold"
                   style={{
-                    background: stageDone ? stage.accent : `${stage.accent}26`,
-                    color: stageDone ? "#07060b" : stage.accent,
+                    background: stageDone ? stage.accent : `${tint(stage.accent, 15)}`,
+                    color: stageDone ? "var(--on-color)" : stage.accent,
                   }}
                 >
                   {stageDone ? "✓" : i + 1}
@@ -153,7 +154,7 @@ export default function JoinPage() {
                     <div className="lg:sticky lg:top-44">
                       <span
                         className="text-6xl font-black leading-none tracking-tighter text-transparent"
-                        style={{ WebkitTextStroke: `1.5px ${stage.accent}88` }}
+                        style={{ WebkitTextStroke: `1.5px ${tint(stage.accent, 53)}` }}
                       >
                         {String(i + 1).padStart(2, "0")}
                       </span>
@@ -211,7 +212,7 @@ export default function JoinPage() {
                                 <motion.path
                                   d="M3.5 8.5l3 3 6-7"
                                   fill="none"
-                                  stroke="#07060b"
+                                  style={{ stroke: "var(--on-color)" }}
                                   strokeWidth="2.4"
                                   strokeLinecap="round"
                                   strokeLinejoin="round"
@@ -240,8 +241,8 @@ export default function JoinPage() {
                                   className="chip border transition-colors hover:brightness-125"
                                   style={{
                                     color: stage.accent,
-                                    borderColor: `${stage.accent}55`,
-                                    background: `${stage.accent}14`,
+                                    borderColor: `${tint(stage.accent, 33)}`,
+                                    background: `${tint(stage.accent, 8)}`,
                                   }}
                                 >
                                   {item.link.label} ↗

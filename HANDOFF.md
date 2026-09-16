@@ -194,6 +194,25 @@ Verified against the live model: documents and packing answered with sources;
 "which gate" follow-up used conversation history; the CSE fee question
 correctly said not covered; a prompt-injection "write a poem" was refused.
 
+### Themes and calmer colour (16 Sep)
+
+The user found the rainbow gradients too much and asked for a true-black dark
+mode plus a light mode. What changed:
+
+- Tokens are defined per theme on `<html data-theme>`, set before first paint
+  by an inline script (`lib/theme-script.ts`) so there's no flash. The header
+  has a System / Dark / Light menu (`theme-toggle.tsx`), saved in localStorage.
+- Accent colours are `--c-*` variables with a darker, readable set in light
+  mode. Transparency goes through `tint()` (CSS `color-mix`); about 30
+  `${hex}1f` suffixes were converted.
+- Brand gradient is purple→blue only; primary buttons are solid purple with
+  white text; particles are fewer, two-hue, dimmer, and hidden in light mode.
+- Verified with a contrast scan of every visible text element in both themes:
+  all at least 4.5:1 after nudging two tokens.
+- Found while converting: SVG presentation attributes (`stroke=`, `fill=`)
+  silently ignore `var()`. The similarity ring and campus icons now set colour
+  through `style` / `currentColor`.
+
 ### Future plans (from the user)
 
 - **Focus mode** — a toggle that strips the distractions (particles, ticker,

@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { CATEGORIES, type Category } from "@/types/database";
-import { CATEGORY_COLOR, CATEGORY_EMOJI, capitalize } from "@/lib/utils";
+import { CATEGORY_COLOR, CATEGORY_EMOJI, capitalize, tint } from "@/lib/utils";
 import { MediaUpload, type UploadedMedia } from "./media-upload";
 import { useToast } from "./toast";
 
@@ -174,9 +174,9 @@ export function TipForm({ onSubmitted }: TipFormProps) {
                   style={
                     active
                       ? {
-                          background: `${tone}22`,
+                          background: `${tint(tone, 13)}`,
                           color: tone,
-                          boxShadow: `inset 0 0 0 1px ${tone}80, 0 0 16px -6px ${tone}`,
+                          boxShadow: `inset 0 0 0 1px ${tint(tone, 50)}, 0 0 16px -6px ${tone}`,
                         }
                       : undefined
                   }

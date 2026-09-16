@@ -55,7 +55,7 @@ export const JOURNEY: JourneyStage[] = [
     id: "counselling",
     title: "Counselling",
     when: "Once VITEEE results are out",
-    accent: "#b14aff",
+    accent: "var(--c-purple)",
     items: [
       {
         text: "Log in to the counselling portal with your VITEEE application number, password and the email you registered with.",
@@ -80,7 +80,7 @@ export const JOURNEY: JourneyStage[] = [
     id: "fees-hostel",
     title: "Fees & hostel booking",
     when: "After you take a seat",
-    accent: "#ff3b5c",
+    accent: "var(--c-red)",
     items: [
       {
         text: "Pay the tuition fee first. Hostel accommodation can only be booked after that.",
@@ -104,7 +104,7 @@ export const JOURNEY: JourneyStage[] = [
     id: "portal",
     title: "Freshers' Portal",
     when: "Before you travel",
-    accent: "#2f7bff",
+    accent: "var(--c-blue)",
     items: [
       {
         text: "Log in to the Freshers' Portal and complete your Student Profile.",
@@ -135,7 +135,7 @@ export const JOURNEY: JourneyStage[] = [
     id: "documents",
     title: "Documents to carry",
     when: "Pack these for reporting day",
-    accent: "#22d3ee",
+    accent: "var(--c-cyan)",
     items: [
       {
         text: "Printout of your Provisional Admission Letter (download it from the Freshers' Portal).",
@@ -172,7 +172,7 @@ export const JOURNEY: JourneyStage[] = [
     id: "packing",
     title: "What to pack",
     when: "For the hostel",
-    accent: "#ff4fd8",
+    accent: "var(--c-pink)",
     items: [
       {
         text: "Mattress, pillow, bed sheets, a bucket and a mug.",
@@ -192,7 +192,7 @@ export const JOURNEY: JourneyStage[] = [
     id: "reporting",
     title: "Reporting day",
     when: "Arriving on campus",
-    accent: "#7c5cff",
+    accent: "var(--c-indigo)",
     items: [
       {
         text: "Report for the Induction Programme on the date in VIT's published schedule.",
@@ -222,7 +222,7 @@ export const JOURNEY: JourneyStage[] = [
     id: "first-week",
     title: "First week",
     when: "Once you've moved in",
-    accent: "#2bd96b",
+    accent: "var(--c-green)",
     items: [
       {
         text: "Open a savings bank account with Indian Bank (VIT Branch) or City Union Bank (VIT Branch). It is required for transactions with the Finance Office.",

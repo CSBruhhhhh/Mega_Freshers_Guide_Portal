@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { CATEGORIES, type Category, type TipWithAuthor as Tip } from "@/types/database";
-import { CATEGORY_COLOR, CATEGORY_EMOJI, capitalize, relativeTime } from "@/lib/utils";
+import { CATEGORY_COLOR, CATEGORY_EMOJI, capitalize, relativeTime, tint } from "@/lib/utils";
 import { JOURNEY } from "@/lib/journey";
 import { GUIDE_STARTERS, openGuide } from "./guide-chat";
 
@@ -59,7 +59,7 @@ export function HomeBento({
           <button
             onClick={() => onOpenTip(top)}
             className={`${TILE} flex h-full min-h-[280px] w-full cursor-pointer flex-col p-6 sm:p-8`}
-            style={{ borderColor: `${CATEGORY_COLOR[top.category]}55` }}
+            style={{ borderColor: `${tint(CATEGORY_COLOR[top.category], 33)}` }}
           >
             <span
               aria-hidden
@@ -71,7 +71,7 @@ export function HomeBento({
             <span className="relative flex flex-wrap items-center gap-2 text-xs text-secondary">
               <span
                 className="chip"
-                style={{ color: CATEGORY_COLOR[top.category], background: `${CATEGORY_COLOR[top.category]}26` }}
+                style={{ color: CATEGORY_COLOR[top.category], background: `${tint(CATEGORY_COLOR[top.category], 15)}` }}
               >
                 ★ Top tip · {capitalize(top.category)}
               </span>
@@ -136,9 +136,9 @@ export function HomeBento({
                 <span
                   className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-2xs font-bold transition-transform duration-300 group-hover:scale-110"
                   style={{
-                    background: `${stage.accent}26`,
+                    background: `${tint(stage.accent, 15)}`,
                     color: stage.accent,
-                    boxShadow: `inset 0 0 0 1px ${stage.accent}66`,
+                    boxShadow: `inset 0 0 0 1px ${tint(stage.accent, 40)}`,
                     transitionDelay: `${i * 40}ms`,
                   }}
                   title={stage.title}
@@ -146,7 +146,7 @@ export function HomeBento({
                   {i + 1}
                 </span>
                 {i < JOURNEY.length - 1 && (
-                  <span className="h-px flex-1" style={{ background: `linear-gradient(90deg, ${stage.accent}66, ${JOURNEY[i + 1].accent}66)` }} />
+                  <span className="h-px flex-1" style={{ background: `linear-gradient(90deg, ${tint(stage.accent, 40)}, ${tint(JOURNEY[i + 1].accent, 40)})` }} />
                 )}
               </span>
             ))}
@@ -178,7 +178,7 @@ export function HomeBento({
               boxShadow: active
                 ? `inset 0 0 0 1.5px ${color}, 0 0 30px -10px ${color}`
                 : `inset 0 -3px 0 ${color}`,
-              background: active ? `${color}14` : undefined,
+              background: active ? `${tint(color, 8)}` : undefined,
             }}
           >
             <span className="flex items-center justify-between">

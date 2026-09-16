@@ -2,6 +2,7 @@
 
 import type { TipAuthor } from "@/types/database";
 import { tierFor } from "@/lib/reputation";
+import { tint } from "@/lib/utils";
 
 interface AuthorBadgeProps {
   author?: TipAuthor | null;
@@ -17,9 +18,9 @@ function Initials({ name, color, size }: { name: string; color: string; size: "s
         size === "sm" ? "h-5 w-5 text-[9px]" : "h-9 w-9 text-xs"
       }`}
       style={{
-        background: `linear-gradient(135deg, ${color}40, ${color}14)`,
+        background: `linear-gradient(135deg, ${tint(color, 25)}, ${tint(color, 8)})`,
         color,
-        boxShadow: `inset 0 0 0 1px ${color}40`,
+        boxShadow: `inset 0 0 0 1px ${tint(color, 25)}`,
       }}
     >
       {name
@@ -54,7 +55,7 @@ export function AuthorBadge({ author, variant = "inline" }: AuthorBadgeProps) {
           <span
             title={`${tier.label} — ${tier.blurb} ${author.karma} karma.`}
             className="chip shrink-0"
-            style={{ color: tier.color, background: `${tier.color}1c` }}
+            style={{ color: tier.color, background: `${tint(tier.color, 11)}` }}
           >
             {tier.label}
           </span>
@@ -76,7 +77,7 @@ export function AuthorBadge({ author, variant = "inline" }: AuthorBadgeProps) {
 
       <span
         className="chip shrink-0"
-        style={{ color: tier.color, background: `${tier.color}1c` }}
+        style={{ color: tier.color, background: `${tint(tier.color, 11)}` }}
         title={tier.blurb}
       >
         {tier.label}

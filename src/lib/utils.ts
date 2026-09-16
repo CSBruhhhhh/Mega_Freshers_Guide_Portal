@@ -17,12 +17,12 @@ export const CATEGORY_EMOJI: Record<Category, string> = {
  * colour can drive gradients and box-shadows, which utility classes can't.
  */
 export const CATEGORY_COLOR: Record<Category, string> = {
-  food: "#ff3b5c", // red — start of the spectrum
-  clubs: "#ff4fd8", // pink
-  hostel: "#b14aff", // purple
-  general: "#7c5cff", // indigo
-  academics: "#2f7bff", // blue
-  transport: "#22d3ee", // cyan — end of the spectrum
+  food: "var(--c-red)", // red — start of the spectrum
+  clubs: "var(--c-pink)", // pink
+  hostel: "var(--c-purple)", // purple
+  general: "var(--c-indigo)", // indigo
+  academics: "var(--c-blue)", // blue
+  transport: "var(--c-cyan)", // cyan — end of the spectrum
 };
 
 /** Status → badge classes */
@@ -73,4 +73,12 @@ export function capitalize(s: string): string {
 export function readTime(content: string): string {
   const words = content.trim().split(/\s+/).length;
   return `${Math.max(1, Math.round(words / 200))} min read`;
+}
+
+/**
+ * A colour at `percent` opacity. Works for hex AND for theme variables like
+ * "var(--c-red)", which the old `${color}1f` hex-suffix trick could not.
+ */
+export function tint(color: string, percent: number): string {
+  return `color-mix(in srgb, ${color} ${percent}%, transparent)`;
 }

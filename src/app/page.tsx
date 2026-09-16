@@ -23,7 +23,7 @@ import { Segmented } from "@/components/segmented";
 import { HomeBento } from "@/components/home-bento";
 import { GuideChat } from "@/components/guide-chat";
 import { PostTipModal } from "@/components/post-tip-modal";
-import { CATEGORY_COLOR, CATEGORY_EMOJI, capitalize } from "@/lib/utils";
+import { CATEGORY_COLOR, CATEGORY_EMOJI, capitalize, tint } from "@/lib/utils";
 
 type FeedResult = {
   key: string;
@@ -380,7 +380,7 @@ function Portal() {
                                 className="chip cursor-pointer transition-opacity hover:opacity-80"
                                 style={{
                                   color: CATEGORY_COLOR[activeCategory],
-                                  background: `${CATEGORY_COLOR[activeCategory]}22`,
+                                  background: `${tint(CATEGORY_COLOR[activeCategory], 13)}`,
                                 }}
                                 title="Clear category"
                               >
@@ -409,7 +409,7 @@ function Portal() {
                       >
                         <span
                           className={`grid h-3.5 w-3.5 place-items-center rounded-[4px] border text-[9px] transition-colors ${
-                            approvedOnly ? "border-green bg-green text-black" : "border-border-bright"
+                            approvedOnly ? "border-green bg-green text-on-color" : "border-border-bright"
                           }`}
                           aria-hidden
                         >

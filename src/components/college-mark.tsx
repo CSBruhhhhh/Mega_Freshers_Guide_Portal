@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { CollegeIcon } from "./college-icon";
 import type { College } from "./welcome";
+import { tint } from "@/lib/utils";
 
 interface CollegeMarkProps {
   college: College;
@@ -54,7 +55,7 @@ export function CollegeMark({ college, variant = "card" }: CollegeMarkProps) {
         className="flex h-11 w-[84px] shrink-0 items-center justify-center rounded-lg px-2 transition-transform duration-300 group-hover:scale-105"
         style={{
           background: plate,
-          border: `1px solid ${college.accent}38`,
+          border: `1px solid ${tint(college.accent, 22)}`,
         }}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -72,8 +73,8 @@ export function CollegeMark({ college, variant = "card" }: CollegeMarkProps) {
     <span
       className="grid h-11 w-11 shrink-0 place-items-center rounded-xl transition-transform duration-300 group-hover:scale-110"
       style={{
-        background: `${college.accent}1a`,
-        border: `1px solid ${college.accent}38`,
+        background: `${tint(college.accent, 10)}`,
+        border: `1px solid ${tint(college.accent, 22)}`,
       }}
     >
       <CollegeIcon id={college.id} color={college.accent} className="h-6 w-6" />

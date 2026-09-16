@@ -109,7 +109,7 @@ export function TipCard({ tip, index = 0, onOpen }: TipCardProps) {
                 </div>
 
                 {/* The title is the hero */}
-                <h3 className="mt-2 text-lg font-bold leading-snug tracking-tight text-foreground transition-colors duration-300 group-hover:text-white">
+                <h3 className="mt-2 text-lg font-bold leading-snug tracking-tight text-foreground">
                   {tip.title}
                 </h3>
 

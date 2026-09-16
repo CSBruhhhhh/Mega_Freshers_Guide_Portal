@@ -1,53 +1,131 @@
 @import "tailwindcss";
 
 /* ============================================================
-   PALETTE — black base, purple primary, blue secondary, red accent
-   ============================================================ */
-:root {
-  /* Near-pure black, like DevJams — lets saturated accents scream. */
-  --background: #050507;
-  --surface: #0e0d14;
-  --surface-2: #15131d;
-  --surface-3: #1e1b29;
-  --border: #272234;
-  --border-bright: #423a5c;
+   THEMES — dark (true OLED black) and light
+   The inline script in layout.tsx sets <html data-theme> before first paint,
+   resolving "system" from prefers-color-scheme. No attribute = dark.
 
-  /* Vivid, high-saturation accents (DevJams energy) rather than muted tones. */
-  --purple: #b14aff;
+   Components must use these tokens, never raw hex: a hard-coded "#0e0d14"
+   panel is invisible bugs waiting for light mode. Accent colours used from
+   TypeScript (categories, tiers, roles, journey stages) go through the
+   --c-* variables so each theme can pick a readable shade, and alpha is
+   applied with tint() from lib/utils (color-mix), not "#rrggbb1f" suffixes.
+   ============================================================ */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Pure #000 so OLED pixels switch off; surfaces lift just enough to read
+     as layers. */
+  --background: #000000;
+  --surface: #0b0b0f;
+  --surface-2: #131219;
+  --surface-3: #1c1b24;
+  --border: #25232f;
+  --border-bright: #3b3849;
+  /* Near-opaque fill for anything floating over content: menus, modals, toasts. */
+  --elevated: rgba(12, 12, 17, 0.97);
+  --glass: rgba(14, 14, 20, 0.7);
+  /* Text on a solid accent fill (checkboxes, count badges). */
+  --on-color: #000000;
+
+  --c-red: #ff3b5c;
+  --c-pink: #ff4fd8;
+  --c-purple: #b14aff;
+  --c-indigo: #7c5cff;
+  --c-blue: #2f7bff;
+  --c-cyan: #22d3ee;
+  --c-green: #2bd96b;
+  --c-grey: #8b84a6;
+
+  --purple: var(--c-purple);
   --purple-light: #d08bff;
   --purple-dark: #7c1fd4;
   --purple-dim: #2b0a4d;
 
-  --blue: #2f7bff;
+  --blue: var(--c-blue);
   --blue-light: #6aa5ff;
   --blue-dark: #1547c4;
   --blue-dim: #0d1f4d;
 
-  --cyan: #22d3ee;
+  --cyan: var(--c-cyan);
   --cyan-light: #67e8f9;
 
-  --red: #ff3b5c;
+  --red: var(--c-red);
   --red-light: #ff7a91;
   --red-dark: #c81e3c;
   --red-dim: #45060f;
 
-  --pink: #ff4fd8;
+  --pink: var(--c-pink);
 
-  --green: #2bd96b;
+  --green: var(--c-green);
   --green-dim: #042d16;
 
   --foreground: #f2f0fa;
   --text-secondary: #aaa3c2;
-  --text-muted: #6e6787;
+  --text-muted: #7f7898;
 
-  /* The signature sweep — used for text, rails, bars and glows. */
-  --spectrum: linear-gradient(
-    100deg,
-    #ff3b5c,
-    #b14aff 32%,
-    #2f7bff 62%,
-    #22d3ee 88%
-  );
+  /* The brand sweep. Deliberately two neighbouring hues now: the full
+     red→purple→blue→cyan rainbow on every headline and button read as RGB
+     gaming gear rather than a guide. */
+  --brand-from: #b14aff;
+  --brand-to: #5b8cff;
+  --primary: #9d3ff5;
+  --primary-hover: #b05cff;
+  --ambient: 0.1;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* A faintly violet off-white, so the purple accents feel native rather
+     than pasted onto grey. */
+  --background: #f7f6fb;
+  --surface: #ffffff;
+  --surface-2: #f2f0f8;
+  --surface-3: #e9e6f2;
+  --border: #e2deec;
+  --border-bright: #c9c3db;
+  --elevated: rgba(255, 255, 255, 0.98);
+  --glass: rgba(255, 255, 255, 0.78);
+  --on-color: #ffffff;
+
+  /* The dark theme's neon accents fail contrast on white; these are the same
+     hues, darkened until text in them is readable. */
+  --c-red: #cc1540;
+  --c-pink: #c026a3;
+  --c-purple: #8b2fe0;
+  --c-indigo: #5b45e0;
+  --c-blue: #2563eb;
+  --c-cyan: #0e7490;
+  --c-green: #15803d;
+  --c-grey: #6b6680;
+
+  --purple-light: #7424c4;
+  --purple-dark: #5b17a0;
+  --purple-dim: #efe3ff;
+
+  --blue-light: #1d4ed8;
+  --blue-dark: #1e3a8a;
+  --blue-dim: #e1eaff;
+
+  --cyan-light: #0e7490;
+
+  --red-light: #be123c;
+  --red-dark: #9f1239;
+  --red-dim: #ffe4e9;
+
+  --green-dim: #dcfce7;
+
+  --foreground: #16131f;
+  --text-secondary: #4a4560;
+  --text-muted: #686282;
+
+  --brand-from: #8b2fe0;
+  --brand-to: #2563eb;
+  --primary: #8b2fe0;
+  --primary-hover: #7424c4;
+  --ambient: 0.06;
 }
 
 @theme inline {
@@ -81,6 +159,8 @@
   --color-green-dim: var(--green-dim);
 
   --color-foreground: var(--foreground);
+  --color-elevated: var(--elevated);
+  --color-on-color: var(--on-color);
   --color-secondary: var(--text-secondary);
   --color-muted: var(--text-muted);
 
@@ -99,12 +179,21 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  /* Ambient light bleed — spectrum washes across the top of the page. */
-  background-image:
-    radial-gradient(ellipse 60% 45% at 8% -8%, rgba(255, 59, 92, 0.14), transparent),
-    radial-gradient(ellipse 70% 50% at 42% -12%, rgba(177, 74, 255, 0.18), transparent),
-    radial-gradient(ellipse 65% 45% at 88% -6%, rgba(34, 211, 238, 0.13), transparent);
+  /* One soft brand wash at the top, instead of three competing colours. */
+  background-image: radial-gradient(
+    ellipse 70% 45% at 50% -12%,
+    color-mix(in srgb, var(--brand-from) calc(var(--ambient) * 100%), transparent),
+    transparent
+  );
   background-attachment: fixed;
+  transition:
+    background-color 0.3s ease,
+    color 0.3s ease;
+}
+
+/* Particles are a dark-theme effect; on white they read as dust. */
+[data-theme="light"] .ambient-particles {
+  display: none;
 }
 
 /* ============================================================
@@ -299,21 +388,19 @@ body {
    has no visible jump. Slower than the badge because the travel distance is
    much larger on a headline; the same 3.2s would be distracting. */
 .gradient-text {
+  /* Two brand hues and back, drifting slowly. It used to cycle the full
+     rainbow every 8s, which pulled the eye off the content constantly. */
   background: linear-gradient(
     100deg,
-    #ff3b5c,
-    #ff4fd8 16%,
-    #b14aff 34%,
-    #2f7bff 56%,
-    #22d3ee 76%,
-    #2bd96b 88%,
-    #ff3b5c
+    var(--brand-from),
+    var(--brand-to) 50%,
+    var(--brand-from)
   );
-  background-size: 320% auto;
+  background-size: 200% auto;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  animation: badge-shift 8s linear infinite;
+  animation: badge-shift 14s linear infinite;
 }
 
 /* Animated badge fill for the head-developer chip.
@@ -352,14 +439,12 @@ body {
 .spectrum-bg {
   background: linear-gradient(
     100deg,
-    #ff3b5c,
-    #b14aff 25%,
-    #2f7bff 50%,
-    #22d3ee 75%,
-    #ff3b5c
+    var(--brand-from),
+    var(--brand-to) 50%,
+    var(--brand-from)
   );
-  background-size: 320% auto;
-  animation: badge-shift 12s linear infinite;
+  background-size: 200% auto;
+  animation: badge-shift 16s linear infinite;
 }
 
 /* Horizontal scrollers (category row on phones) without a visible bar. */
@@ -385,8 +470,8 @@ body {
   border-color: var(--border-bright);
   transform: translateY(-2px);
   box-shadow:
-    0 8px 28px -12px rgba(168, 85, 247, 0.4),
-    0 0 0 1px rgba(168, 85, 247, 0.12);
+    0 10px 30px -14px color-mix(in srgb, var(--primary) 45%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--primary) 12%, transparent);
 }
 
 /* ── Kinetic marquee (graVITas-style scrolling strip) ── */
@@ -423,11 +508,9 @@ body {
 
 /* Glass panel with a lit top/left bevel — the specular edge trick */
 .glass {
-  background: rgba(18, 16, 25, 0.66);
+  background: var(--glass);
   backdrop-filter: blur(14px);
   border: 1px solid var(--border);
-  border-top-color: rgba(168, 85, 247, 0.32);
-  border-left-color: rgba(59, 130, 246, 0.22);
   border-radius: 12px;
 }
 
@@ -607,7 +690,7 @@ body {
   }
 
   .btn-ghost {
-    background: rgba(14, 13, 20, 0.6);
+    background: color-mix(in srgb, var(--surface) 70%, transparent);
     border-color: var(--border);
     color: var(--text-secondary);
   }
@@ -618,41 +701,35 @@ body {
   }
 
   /* Primary = the spectrum. Reserved for the single main action on a screen. */
+  /* Primary = solid brand purple with white text. It was a rainbow fill with
+     near-black text, which was loud and unreadable once light mode existed. */
   .btn-primary {
-    background: var(--spectrum);
-    background-size: 160% auto;
-    background-position: 0% 50%;
-    color: #07060b;
+    background: var(--primary);
+    color: #ffffff;
     font-weight: 700;
-    box-shadow: 0 8px 24px -12px rgba(177, 74, 255, 0.7);
-    transition:
-      background-position 0.5s ease,
-      box-shadow 0.25s ease,
-      transform 0.12s ease;
+    box-shadow: 0 8px 22px -12px color-mix(in srgb, var(--primary) 80%, transparent);
   }
   .btn-primary:hover:not(:disabled) {
-    background-position: 100% 50%;
-    box-shadow: 0 10px 30px -10px rgba(177, 74, 255, 0.9);
+    background: var(--primary-hover);
+    box-shadow: 0 10px 28px -10px color-mix(in srgb, var(--primary) 90%, transparent);
   }
 
   .btn-success {
-    background: rgba(43, 217, 107, 0.12);
-    border-color: rgba(43, 217, 107, 0.45);
+    background: color-mix(in srgb, var(--green) 12%, transparent);
+    border-color: color-mix(in srgb, var(--green) 45%, transparent);
     color: var(--green);
   }
   .btn-success:hover:not(:disabled) {
-    background: rgba(43, 217, 107, 0.2);
-    box-shadow: 0 0 22px -8px var(--green);
+    background: color-mix(in srgb, var(--green) 20%, transparent);
   }
 
   .btn-danger {
-    background: rgba(255, 59, 92, 0.1);
-    border-color: rgba(255, 59, 92, 0.45);
+    background: color-mix(in srgb, var(--red) 10%, transparent);
+    border-color: color-mix(in srgb, var(--red) 45%, transparent);
     color: var(--red-light);
   }
   .btn-danger:hover:not(:disabled) {
-    background: rgba(255, 59, 92, 0.18);
-    box-shadow: 0 0 22px -8px var(--red);
+    background: color-mix(in srgb, var(--red) 18%, transparent);
   }
 
   /* Small inline label: status, tier, role. */

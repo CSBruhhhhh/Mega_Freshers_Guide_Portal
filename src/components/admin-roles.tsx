@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { Role } from "@/types/database";
 import { useToast } from "./toast";
+import { tint } from "@/lib/utils";
 
 type Account = {
   email: string;
@@ -14,10 +15,10 @@ type Account = {
 };
 
 const ROLE_STYLE: Record<Role, { color: string; label: string; blurb: string }> = {
-  fresher: { color: "#8b84a6", label: "Fresher", blurb: "Can post and vote." },
-  senior: { color: "#22d3ee", label: "Senior", blurb: "Same as fresher, for now." },
-  moderator: { color: "#b14aff", label: "Moderator", blurb: "Approves, rejects, takes down." },
-  head_developer: { color: "#ff3b5c", label: "Head dev", blurb: "Everything, including roles." },
+  fresher: { color: "var(--c-grey)", label: "Fresher", blurb: "Can post and vote." },
+  senior: { color: "var(--c-cyan)", label: "Senior", blurb: "Same as fresher, for now." },
+  moderator: { color: "var(--c-purple)", label: "Moderator", blurb: "Approves, rejects, takes down." },
+  head_developer: { color: "var(--c-red)", label: "Head dev", blurb: "Everything, including roles." },
 };
 
 const ASSIGNABLE: Role[] = ["fresher", "senior", "moderator", "head_developer"];
@@ -169,7 +170,7 @@ export function AdminRoles() {
                 }`}
                 style={
                   active
-                    ? { borderColor: `${s.color}99`, background: `${s.color}14`, boxShadow: `0 0 20px -10px ${s.color}` }
+                    ? { borderColor: `${tint(s.color, 60)}`, background: `${tint(s.color, 8)}`, boxShadow: `0 0 20px -10px ${s.color}` }
                     : undefined
                 }
               >
@@ -207,7 +208,7 @@ export function AdminRoles() {
                   <span
                     key={r}
                     className="chip"
-                    style={{ color: ROLE_STYLE[r].color, background: `${ROLE_STYLE[r].color}17` }}
+                    style={{ color: ROLE_STYLE[r].color, background: `${tint(ROLE_STYLE[r].color, 9)}` }}
                   >
                     {roleCounts[r]} {ROLE_STYLE[r].label.toLowerCase()}
                   </span>
@@ -260,9 +261,9 @@ export function AdminRoles() {
                         aria-hidden
                         className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-xs font-bold"
                         style={{
-                          background: `linear-gradient(135deg, ${style.color}40, ${style.color}10)`,
+                          background: `linear-gradient(135deg, ${tint(style.color, 25)}, ${tint(style.color, 6)})`,
                           color: style.color,
-                          boxShadow: `inset 0 0 0 1px ${style.color}40`,
+                          boxShadow: `inset 0 0 0 1px ${tint(style.color, 25)}`,
                         }}
                       >
                         {a.name.slice(0, 2).toUpperCase()}
@@ -275,7 +276,7 @@ export function AdminRoles() {
                       </span>
                       <span
                         className="chip shrink-0"
-                        style={{ color: style.color, background: `${style.color}1c` }}
+                        style={{ color: style.color, background: `${tint(style.color, 11)}` }}
                       >
                         {style.label}
                       </span>

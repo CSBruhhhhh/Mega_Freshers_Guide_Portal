@@ -4,6 +4,7 @@ import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { Viewer } from "@/lib/use-viewer";
 import { tierFor } from "@/lib/reputation";
+import { tint } from "@/lib/utils";
 
 interface AuthButtonProps {
   viewer: Viewer | null | undefined;
@@ -95,7 +96,7 @@ export function AuthButton({ viewer, onSignIn, onSignOut }: AuthButtonProps) {
         ) : (
           <span
             className="grid h-6 w-6 place-items-center rounded-full text-2xs font-bold"
-            style={{ background: `${tier.color}22`, color: tier.color }}
+            style={{ background: `${tint(tier.color, 13)}`, color: tier.color }}
             aria-hidden
           >
             {viewer.name.slice(0, 1).toUpperCase()}
@@ -145,7 +146,7 @@ export function AuthButton({ viewer, onSignIn, onSignOut }: AuthButtonProps) {
               // page but unreadable for a menu floating over content. Menus
               // need to be near-solid: legibility beats the effect.
               className="glass absolute right-0 z-50 mt-2 w-64 origin-top-right overflow-hidden rounded-2xl shadow-2xl"
-              style={{ background: "rgba(10, 9, 16, 0.98)" }}
+              style={{ background: "var(--elevated)" }}
             >
               <div className="p-4">
                 <p className="truncate text-sm font-semibold">{viewer.name}</p>

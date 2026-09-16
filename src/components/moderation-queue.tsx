@@ -67,20 +67,21 @@ function SimilarityRing({ percent }: { percent: number }) {
   return (
     <div className="relative grid h-[68px] w-[68px] shrink-0 place-items-center">
       <svg viewBox="0 0 64 64" className="absolute inset-0 -rotate-90" aria-hidden>
-        <circle cx="32" cy="32" r={radius} fill="none" stroke="var(--surface-3)" strokeWidth="5" />
+        <circle cx="32" cy="32" r={radius} fill="none" strokeWidth="5" style={{ stroke: "var(--surface-3)" }} />
         <motion.circle
           cx="32"
           cy="32"
           r={radius}
           fill="none"
-          stroke={color}
           strokeWidth="5"
           strokeLinecap="round"
           strokeDasharray={circumference}
           initial={{ strokeDashoffset: circumference }}
           animate={{ strokeDashoffset: circumference * (1 - percent / 100) }}
           transition={{ duration: 1, ease: [0.22, 1, 0.36, 1] }}
-          style={{ filter: `drop-shadow(0 0 6px ${color})` }}
+          // stroke via style: `color` is a CSS variable, which SVG
+          // presentation attributes don't resolve.
+          style={{ stroke: color, filter: `drop-shadow(0 0 6px ${color})` }}
         />
       </svg>
       <span className="text-sm font-bold tabular-nums" style={{ color }}>
@@ -274,7 +275,7 @@ export function ModerationQueue({ onQueueUpdated }: ModerationQueueProps) {
           >
             ⚡ Flagged by AI
             {counts.flagged > 0 && (
-              <span className="rounded-full bg-red px-1.5 text-2xs font-bold text-black">
+              <span className="rounded-full bg-red px-1.5 text-2xs font-bold text-on-color">
                 {counts.flagged}
               </span>
             )}

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import type { GuideMessage, GuideReply } from "@/app/api/guide/route";
-import { CATEGORY_COLOR, CATEGORY_EMOJI } from "@/lib/utils";
+import { CATEGORY_COLOR, CATEGORY_EMOJI, tint } from "@/lib/utils";
 
 type Entry =
   | { id: number; role: "user"; text: string }
@@ -190,7 +190,7 @@ export function GuideChat({ onOpenTip }: GuideChatProps) {
               setTimeout(() => inputRef.current?.focus(), 250);
             }}
             className="group fixed bottom-5 right-5 z-[70] flex cursor-pointer items-center gap-2 rounded-full p-[1.5px] shadow-[0_12px_40px_-10px_rgba(177,74,255,0.8)]"
-            style={{ background: "linear-gradient(120deg, #ff3b5c, #b14aff, #2f7bff, #22d3ee)" }}
+            style={{ background: "linear-gradient(120deg, var(--brand-from), var(--brand-to))" }}
             aria-label="Ask the guide"
           >
             <span className="flex items-center gap-2 rounded-full bg-background/90 px-4 py-3 text-sm font-semibold backdrop-blur-xl transition-colors group-hover:bg-background/70">
@@ -211,7 +211,7 @@ export function GuideChat({ onOpenTip }: GuideChatProps) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 24, scale: 0.97 }}
             transition={{ type: "spring", damping: 28, stiffness: 320 }}
-            className="fixed inset-0 z-[75] flex flex-col overflow-hidden border-border bg-[#0a0910]/[0.98] backdrop-blur-2xl sm:inset-auto sm:bottom-5 sm:right-5 sm:h-[min(680px,calc(100vh-2.5rem))] sm:w-[410px] sm:origin-bottom-right sm:rounded-3xl sm:border sm:shadow-[0_30px_80px_-20px_rgba(0,0,0,0.9)]"
+            className="fixed inset-0 z-[75] flex flex-col overflow-hidden border-border bg-elevated backdrop-blur-2xl sm:inset-auto sm:bottom-5 sm:right-5 sm:h-[min(680px,calc(100vh-2.5rem))] sm:w-[410px] sm:origin-bottom-right sm:rounded-3xl sm:border sm:shadow-[0_30px_80px_-20px_rgba(0,0,0,0.9)]"
           >
             <span aria-hidden className="spectrum-bg absolute inset-x-0 top-0 h-px" />
             <span aria-hidden className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-purple/20 blur-3xl" />
@@ -335,7 +335,7 @@ export function GuideChat({ onOpenTip }: GuideChatProps) {
                           >
                             <span
                               className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-sm"
-                              style={{ background: `${CATEGORY_COLOR[t.category]}1f` }}
+                              style={{ background: `${tint(CATEGORY_COLOR[t.category], 12)}` }}
                             >
                               {CATEGORY_EMOJI[t.category]}
                             </span>

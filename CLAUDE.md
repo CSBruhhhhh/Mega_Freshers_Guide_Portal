@@ -96,7 +96,14 @@ touching the trigger functions.
 - TypeScript strict, functional components, `async/await`
 - `kebab-case` files, `PascalCase` components
 - Palette is **black + purple + blue + red** (`globals.css`). Amber is retired —
-  do not reintroduce it.
+  do not reintroduce it. The full red→cyan rainbow is retired from headlines,
+  buttons and rails too (user: "the rgb is feeling a bit too much"); the brand
+  sweep is purple→blue only. The DEV badge is the one rainbow left.
+- **Two themes: dark (true `#000` OLED) and light**, plus "system". Every colour
+  must come from a token in `globals.css`. In TypeScript use `var(--c-red)` etc.
+  and `tint(color, pct)` from `lib/utils` for transparency — never raw hex or
+  `${hex}1f` suffixes, which can't follow the theme. SVG colours go through
+  `style` or `currentColor`, because SVG attributes don't resolve `var()`.
 - Comments explain *why*, not *what*, and flag traps rather than narrate code.
 
 ## Don't

@@ -7,6 +7,7 @@ import type { College } from "./welcome";
 import { AuthButton } from "./auth-button";
 import type { Viewer } from "@/lib/use-viewer";
 import { CollegeMark } from "./college-mark";
+import { ThemeToggle } from "./theme-toggle";
 
 interface HeaderProps {
   viewer: Viewer | null | undefined;
@@ -36,7 +37,7 @@ export function Header({
     <header className="sticky top-0 z-50">
       {/* Kinetic ticker strip. Hidden on phones, where a sticky header needs
           every pixel of height it can give back to the content. */}
-      <div className="marquee relative hidden overflow-hidden border-b border-border/60 bg-black/80 py-1 backdrop-blur sm:block">
+      <div className="marquee relative hidden overflow-hidden border-b border-border/60 bg-background/80 py-1 backdrop-blur sm:block">
         <div className="marquee-track">
           {/* Rendered twice so the -50% translate loops seamlessly */}
           {[0, 1].map((copy) => (
@@ -112,6 +113,7 @@ export function Header({
                 );
               })}
             </nav>
+            <ThemeToggle />
             <AuthButton viewer={viewer} onSignIn={onSignIn} onSignOut={onSignOut} />
           </div>
         </div>
