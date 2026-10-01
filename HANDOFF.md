@@ -38,13 +38,20 @@ The moderator bar has three tabs. Moderators see **AI Review Queue** and
 2. **Add demo viewers to Google's test-user list** —
    console.cloud.google.com/auth/audience?project=megafreshersguide. Without
    this they get `403: access_denied`. The app is deliberately NOT published.
-3. **Stale `master` branch on GitHub.** It is 3 commits behind `main` (at
+3. **Supabase pauses the project after ~7 days idle** (free tier). Data is
+   kept; everything just fails until it's unpaused from the dashboard, and
+   after 90 days paused it can only be downloaded, not resumed. A GitHub
+   Action (`.github/workflows/keep-supabase-awake.yml`) queries the live feed
+   every three days to count as activity. GitHub disables scheduled workflows
+   in a repo with no commits for 60 days — push anything, or run it by hand
+   from the Actions tab, to re-enable it.
+4. **Stale `master` branch on GitHub.** It is 3 commits behind `main` (at
    `be90cbe`) and is still GitHub's default branch. The user said to leave it
    for now — don't delete it without asking.
-4. **Replies** — `replies` table exists from migration 004 (threading via
+5. **Replies** — `replies` table exists from migration 004 (threading via
    `parent_id`, own moderation columns). Nothing in the UI touches it. The user
    asked for groundwork only.
-5. **PRP has no footprint on the map.** OpenStreetMap has no building for it —
+6. **PRP has no footprint on the map.** OpenStreetMap has no building for it —
    it opened Feb 2023 and nobody mapped it. Its *detail page* works (sourced
    from vit.ac.in); it just has no clickable shape.
 

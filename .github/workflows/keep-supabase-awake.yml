@@ -1,0 +1,42 @@
+# Supabase's free tier pauses a project after ~7 days with no database
+# activity. A paused database doesn't lose data, but every tip, sign-in and
+# guide lookup fails until someone unpauses it from the dashboard — which is a
+# terrible way to find out, mid-demo.
+#
+# This hits the live feed endpoint every three days. That endpoint queries
+# Supabase, so a successful response IS database activity.
+#
+# Note: GitHub disables scheduled workflows in a repository with no commits
+# for 60 days, and emails the owner. If that happens, push any commit or press
+# "Run workflow" to re-enable it.
+name: Keep Supabase awake
+
+on:
+  schedule:
+    # 06:00 UTC every third day — comfortably inside the 7-day window.
+    - cron: "0 6 */3 * *"
+  # So you can also poke it by hand from the Actions tab.
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Query the live feed
+        run: |
+          url="https://mega-freshers-guide-portal.vercel.app/api/tips"
+          # Retry a few times: a cold Vercel function or a brief blip
+          # shouldn't be reported as a dead database.
+          for attempt in 1 2 3; do
+            code=$(curl -sS -o response.json -w "%{http_code}" --max-time 30 "$url" || echo "000")
+            if [ "$code" = "200" ] && grep -q '"tips"' response.json; then
+              echo "OK: database answered (attempt $attempt)."
+              exit 0
+            fi
+            echo "Attempt $attempt failed with HTTP $code"
+            sleep 20
+          done
+          echo "The feed did not return tips. The Supabase project may be paused:"
+          echo "open the Supabase dashboard and restore it."
+          head -c 400 response.json || true
+          exit 1
